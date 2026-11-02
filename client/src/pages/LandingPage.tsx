@@ -10,12 +10,10 @@ import {
   ArrowRight,
   HeartHandshake,
   CheckCircle2,
-  Sparkles,
   Radio,
   ChevronRight,
   Gift,
   LayoutDashboard,
-  GitCommit,
 } from "lucide-react";
 import {
   AreaChart,

@@ -22,3 +22,5 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 Thumbs.db
+client/.env.example
+server/.env.example

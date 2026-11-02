@@ -11,6 +11,7 @@ import {
   X,
   Activity,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,16 +20,19 @@ import LandingPage from "./pages/LandingPage";
 import DashboardPage from "./pages/DashboardPage";
 import ContributionsPage from "./pages/ContributionsPage";
 import DonatePage from "./pages/DonatePage";
+import AdminPage from "./pages/AdminPage";
+import { api } from "./lib/api";
 
 export default function App() {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
   const isLandingPage = location.pathname === "/";
 
-  const [weather, setWeather] = useState({
+  const [weather] = useState({
     temp: 30,
     condition: "Clear / Fair Weather",
     isRainy: false,
@@ -73,6 +77,10 @@ export default function App() {
     }
   }, [isDarkMode]);
 
+  useEffect(() => {
+    api.auth.session().then((session) => setIsAdmin(session.isAdmin)).catch(() => setIsAdmin(false));
+  }, []);
+
   return (
     <div className={`min-h-screen flex flex-col ${!isLandingPage ? "md:flex-row" : ""} transition-colors duration-300 font-sans antialiased ${isDarkMode ? "bg-slate-950 text-slate-100" : "bg-[#fbf8f2] text-stone-800"}`}>
       
@@ -115,6 +123,14 @@ export default function App() {
               >
                 <LayoutDashboard className="w-4 h-4 mr-3 shrink-0" /> Dashboard
               </button>
+
+              {isAdmin && <button
+                onClick={() => navigate("/admin")}
+                style={location.pathname.startsWith("/admin") ? { backgroundColor: "#ffffff", color: "#1c140f" } : undefined}
+                className={`w-full flex items-center px-5 py-3.5 text-xs font-bold transition-all text-left ${location.pathname.startsWith("/admin") ? "" : "text-orange-950/80 dark:text-slate-300 hover:bg-white/20 dark:hover:bg-slate-800/50"}`}
+              >
+                <ShieldCheck className="w-4 h-4 mr-3 shrink-0" /> Admin
+              </button>}
 
               <button
                 onClick={() => navigate("/contributions")}
@@ -233,6 +249,7 @@ export default function App() {
                   />
                   <Route path="/contributions" element={<ContributionsPage />} />
                   <Route path="/donate" element={<DonatePage isDarkMode={isDarkMode} />} />
+                  <Route path="/admin/*" element={<AdminPage />} />
                 </Routes>
               </main>
             </div>

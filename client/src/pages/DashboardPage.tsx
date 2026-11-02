@@ -50,13 +50,8 @@ interface DashboardPageProps {
 }
 
 export default function DashboardPage({
-  isDarkMode,
-  weather,
   alerts,
 }: DashboardPageProps) {
-  const currentHour = new Date().getHours();
-  const isStationOpen = currentHour >= 6 && currentHour < 18;
-
   const foodConsumptionData = [
     { day: "Sun", amount: 1050, amount2: 300 },
     { day: "Mon", amount: 900, amount2: 300 },
