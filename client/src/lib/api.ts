@@ -73,6 +73,31 @@ export type AnalyticsResponse = {
   }[];
 };
 
+export type AdminStation = {
+  id: string;
+  name: string;
+  location: string;
+  foodLevel: number | null;
+  waterLevel: number | null;
+  batteryPercentage: number | null;
+  solarVoltage: number | null;
+  lastSeen: string | null;
+  online: boolean;
+};
+
+export type Command = {
+  id: string;
+  stationId?: string;
+  type: "food" | "water";
+  grams: number;
+  status: "pending" | "executed" | "failed" | "expired";
+  requestedBy: string;
+  createdAt: string;
+  expiresAt: string;
+  executedAt?: string;
+  error?: string;
+};
+
 export const api = {
   stations: {
     list: () => request<Station[]>("/api/stations"),
@@ -101,4 +126,44 @@ export const api = {
     get: (stationId: string, range = "7d") =>
       request<AnalyticsResponse>(`/api/stations/${stationId}/analytics?range=${range}`),
   },
+  auth: {
+    session: () => request<{ user: { email: string } | null; isAdmin: boolean }>("/api/auth/session"),
+    devLogin: (email: string) => request("/api/auth/dev-login", { method: "POST", body: JSON.stringify({ email }) }),
+  },
+  admin: {
+    overview: () => request<AdminStation[]>("/api/admin/overview"),
+    alerts: (resolved?: boolean) =>
+      request<Alert[]>(`/api/admin/alerts${resolved === undefined ? "" : `?resolved=${resolved}`}`),
+    resolveAlert: (stationId: string, alertId: number) =>
+      request(`/api/stations/${stationId}/alerts/${alertId}/resolve`, { method: "POST" }),
+    history: (stationId: string, page = 1) =>
+      request<{ items: (FeedingEvent & { source: string })[]; page: number; limit: number }>(
+        `/api/admin/stations/${stationId}/history?page=${page}`,
+      ),
+    command: (stationId: string, type: "food" | "water", grams: number) =>
+      request<Command>(`/api/admin/stations/${stationId}/commands`, {
+        method: "POST", body: JSON.stringify({ type, grams }),
+      }),
+    commands: (stationId: string) => request<Command[]>(`/api/admin/commands/${stationId}`),
+    audit: () => request<AuditEntry[]>("/api/admin/audit"),
+    settings: () => request<Record<string, string>>("/api/admin/settings"),
+    updateSettings: (settings: Record<string, string>) =>
+      request("/api/admin/settings", { method: "PUT", body: JSON.stringify(settings) }),
+  },
+};
+
+export type FeedingEvent = {
+  id: number;
+  occurredAt: string;
+  grams: number | null;
+  requestedBy: string | null;
+};
+
+export type AuditEntry = {
+  id: number;
+  adminEmail: string;
+  action: string;
+  stationId: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
 };
