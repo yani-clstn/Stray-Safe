@@ -1,23 +1,11 @@
 {
-  "version": 2,
-  "builds": [
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd server && npm install && cd ../client && npm install && npm run build",
+  "outputDirectory": "client/.next",
+  "rewrites": [
     {
-      "src": "server/src/index.ts",
-      "use": "@vercel/node"
-    },
-    {
-      "src": "client/package.json",
-      "use": "@vercel/next"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "server/src/index.ts"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "client/$1"
+      "source": "/api/:path*",
+      "destination": "/api/index"
     }
   ]
 }
