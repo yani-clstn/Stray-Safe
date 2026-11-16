@@ -1,9 +1,9 @@
-/** @type {import('tailwindcss').Config} */
-const colors = require('tailwindcss/colors');
+import colors from "tailwindcss/colors";
 
-module.exports = {
+/** @type {import('tailwindcss').Config} */
+export default {
   darkMode: 'class',
-  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  content: ["./app/**/*.{js,ts,jsx,tsx,mdx}", "./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       fontFamily: {

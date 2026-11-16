@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import { GitCommit, Calendar as CalendarIcon, ChevronDown, CheckCircle2, Calendar } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";

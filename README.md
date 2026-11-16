@@ -2,7 +2,7 @@
 
 > **An IoT-Powered Smart Feeding and Telemetry Monitoring Dashboard for Stray Animal Welfare Stations.**
 
-STRAY SAFE is an end-to-end IoT platform designed to automate, monitor, and manage outdoor stray animal feeding stations in real time. It features an **ESP32 microcontroller** for sensor reading and actuator control, a **Hono / Express backend API**, a **Neon Postgres database**, and a **React + Vite dashboard** with data visualisations, manual hardware control, and advanced transparency modules.
+STRAY SAFE is an end-to-end IoT platform designed to automate, monitor, and manage outdoor stray animal feeding stations in real time. It features an **ESP32 microcontroller** for sensor reading and actuator control, a **Hono / Express backend API**, a **Neon Postgres database**, and a **Next.js App Router** site with a telemetry dashboard, manual hardware controls, and community transparency pages.
 
 ---
 
@@ -18,7 +18,7 @@ STRAY SAFE is an end-to-end IoT platform designed to automate, monitor, and mana
 ▲
 │  HTTPS GET / POST (Manual Triggers & Polling)
 │
-[ React + Vite Dashboard ]
+[ Next.js App Router Site ]
 
 
 ```
@@ -33,11 +33,11 @@ STRAY SAFE is an end-to-end IoT platform designed to automate, monitor, and mana
 
 ### **Software & Cloud**
 
-* **Frontend:** React 18, Vite, TypeScript, Tailwind CSS, Lucide React, Recharts, TanStack Query
+* **Frontend:** Next.js App Router, React, TypeScript, Tailwind CSS, Lucide React, Recharts, TanStack Query
 * **Backend:** Express / Hono, Node.js, TypeScript
 * **Database & ORM:** Neon Postgres (Serverless) with Drizzle ORM
 * **Authentication:** Per-station API Keys (Bearer Tokens) for devices; Better Auth for caretakers
-* **Hosting:** Vercel (Monorepo setup using `@vercel/node` and static builds)
+* **Hosting:** Vercel (monorepo setup using `@vercel/node` and the Next.js builder)
 
 ---
 
@@ -45,13 +45,12 @@ STRAY SAFE is an end-to-end IoT platform designed to automate, monitor, and mana
 
 ```text
 stray-safe/
-├── client/                   # Vite + React dashboard web client
-│   ├── src/
-│   │   ├── components/ui/    # Tailwind & shadcn UI components
-│   │   ├── App.tsx           # Dashboard view & data fetching logic
-│   │   └── index.css         # Global Tailwind CSS configurations
+├── client/                   # Next.js public site and dashboard
+│   ├── app/                  # App Router pages
+│   ├── src/components/       # Shared UI and dashboard components
+│   └── src/index.css         # Global Tailwind CSS
 │   ├── package.json
-│   └── vite.config.ts
+│   └── next.config.ts
 ├── server/                   # Express / Hono REST API backend
 │   ├── src/
 │   │   └── index.ts          # API endpoints & serverless entrypoint
@@ -136,20 +135,19 @@ npm run dev
 
 ```
 
-> Web client runs locally on **`http://localhost:5173`**.
+> Web client runs locally on **`http://localhost:3001`**.
 
 ---
 
 ### 3. Environment Variables Configuration
 
-Create a `.env` file inside the `client/` directory:
+The Next.js development server proxies `/api/*` to the local backend at
+`http://localhost:3000`. To use another backend address, set
+`API_PROXY_ORIGIN` in `client/.env.local`. Set `NEXT_PUBLIC_API_URL` only when
+the browser should call a separately hosted API directly.
 
-```env
-# client/.env
-VITE_API_BASE_URL=http://localhost:3000
-
-
-```
+Copy `client/.env.example` and `server/.env.example` to their corresponding
+`.env.local` / `.env` files and configure the required server credentials.
 
 ---
 

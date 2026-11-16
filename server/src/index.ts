@@ -11,8 +11,8 @@ dotenv.config({ path: path.resolve(process.cwd(), "server/.env") });
 dotenv.config();
 
 const app = express();
-const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
-app.use(cors({ origin: [clientOrigin, "http://localhost:5173"], credentials: true }));
+const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:3001";
+app.use(cors({ origin: [clientOrigin, "http://localhost:3001"], credentials: true }));
 app.use(express.json());
 
 const pool = new Pool({
