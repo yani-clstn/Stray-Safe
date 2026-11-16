@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Droplets, LockKeyhole, RefreshCw, ShieldCheck, Utensils } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type AdminStation, type Alert, type AuditEntry, type Command, type FeedingEvent, type ScheduleEntry } from "@/lib/api";
@@ -35,7 +37,7 @@ export default function AdminPage() {
   const [portion, setPortion] = useState(100);
   const [error, setError] = useState("");
   const station = useMemo(() => stations.find((item) => item.id === selected) ?? stations[0], [stations, selected]);
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const session = await api.auth.session();
       if (!session.user) { setAuthState("signed-out"); return; }
@@ -50,8 +52,14 @@ export default function AdminPage() {
       setAudit(auditEntries);
       setSettings(storedSettings);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load admin data"); }
-  };
-  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 10000); return () => window.clearInterval(timer); }, [selected]);
+  }, [selected]);
+  useEffect(() => {
+    // This effect synchronizes the admin view with its asynchronous API.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+    const timer = window.setInterval(() => void load(), 10000);
+    return () => window.clearInterval(timer);
+  }, [load]);
   if (authState === "checking") return <p className="py-12 text-center text-sm text-muted-foreground">Checking admin access…</p>;
   if (authState === "unauthorized") return <Card><CardContent className="mx-auto max-w-xl space-y-3 p-8 text-center"><LockKeyhole className="mx-auto h-8 w-8 text-red-600" /><h2 className="text-xl font-bold">Admin access denied</h2><p className="text-sm text-muted-foreground">Your account is signed in, but its exact lowercased email is not in the server&apos;s <code>ADMIN_EMAILS</code> allowlist.</p></CardContent></Card>;
   if (authState === "signed-out") return <LoginPage />;
@@ -60,7 +68,7 @@ export default function AdminPage() {
   const triggerWater = async () => { try { await api.admin.command(station.id, "water", portion); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Command failed"); } };
   const resolveAlert = async (alert: Alert) => { try { await api.admin.resolveAlert(alert.stationId, alert.id); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Unable to resolve alert"); } };
   const saveSettings = async () => { try { await api.admin.updateSettings(settings); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Unable to save settings"); } };
-  const saveSchedule = async () => { try { await api.schedule.update(station.id, schedule.map(({ id: _id, stationId: _stationId, ...entry }) => entry)); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Unable to save schedule"); } };
+  const saveSchedule = async () => { try { await api.schedule.update(station.id, schedule.map(({ timeOfDay, portionGrams, active }) => ({ timeOfDay, portionGrams, active }))); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Unable to save schedule"); } };
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-amber-700">Caretaker console</p><h2 className="text-3xl font-black">Admin dashboard</h2></div><div className="flex gap-2"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={station.id} onChange={(e) => setSelected(e.target.value)}>{stations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><Button variant="outline" size="icon" onClick={() => void load()}><RefreshCw className="h-4 w-4" /></Button></div></div>
     {error && <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700">{error}</p>}

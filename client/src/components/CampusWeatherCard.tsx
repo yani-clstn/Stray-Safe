@@ -20,7 +20,7 @@ export function CampusWeatherCard() {
 
   useEffect(() => {
     // Read the environment variable
-    const apiKey = import.meta.env.VITE_WEATHER_API_KEY;
+    const apiKey = process.env.NEXT_PUBLIC_WEATHER_API_KEY;
 
     // Fallback: If no API key is provided, default operational status remains
     if (!apiKey) return;
