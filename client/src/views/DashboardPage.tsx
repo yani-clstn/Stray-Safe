@@ -152,9 +152,7 @@ export default function DashboardPage({
     <div className="dashboard-page flex min-h-screen w-full bg-[#FFFFEA] text-[#243024] dark:bg-[#1a1a2e] dark:text-slate-100">
       <Sidebar
         collapsed={sidebarCollapsed}
-        mobileOpen={mobileMenuOpen}
-        onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
-        onToggleMobile={() => setMobileMenuOpen((open) => !open)}
+        onToggle={() => setSidebarCollapsed((collapsed) => !collapsed)}
       />
 
       <div className="min-w-0 flex-1">
