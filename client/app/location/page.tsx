@@ -1,71 +1,98 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { Clock3, ExternalLink, MapPin, Navigation, Wifi } from "lucide-react";
+import { Great_Vibes, Syne } from "next/font/google";
+import { MapPin } from "lucide-react";
 
-import LocationMap from "@/components/LocationMap";
-import SectionIntro from "@/components/SectionIntro";
-
-export const metadata: Metadata = { title: "Location" };
-
-const directionsUrl = "https://www.google.com/maps/search/?api=1&query=Cavite+State+University+Imus+Campus+Gate+2";
+const headingFont = Syne({ subsets: ["latin"], weight: ["600", "700"] });
+const scriptFont = Great_Vibes({ subsets: ["latin"], weight: "400" });
 
 export default function LocationPage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <div className="grid items-end gap-6 lg:grid-cols-[1fr_auto]">
-        <SectionIntro
-          eyebrow="Find the station"
-          title={<>Where to find us on campus.</>}
-          description="Stray Safe Station 01 is located at Cavite State University - Imus Campus, near Gate 2. Visit during campus operating hours to support the station."
-        />
-        <Link
-          href={directionsUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#527752] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#416541]"
-        >
-          Get directions <ExternalLink className="h-4 w-4" />
-        </Link>
-      </div>
-
-      <div className="mt-9 grid gap-5 lg:grid-cols-[1.4fr_0.7fr]">
-        <LocationMap />
-        <aside className="space-y-4">
-          <section className="rounded-[24px] border border-[#4d2803]/10 bg-white/80 p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-6">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f7eadc] text-[#c06204] dark:bg-amber-400/10 dark:text-amber-300">
-              <MapPin className="h-5 w-5" />
+    <section className="min-h-[calc(100svh-3.75rem)] overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,_#ffb17a_0%,_#ffc6a4_43%,_#fffaf4_100%)] pb-12">
+      <div className="mx-auto w-[90%] max-w-[950px] pt-[clamp(1.5rem,5vh,2.5rem)]">
+        {/* Header Section */}
+        <header className="text-center">
+          <h1
+            className={`${headingFont.className} flex flex-wrap items-baseline justify-center gap-x-2.5 text-[clamp(2rem,4vw,2.6rem)] font-semibold tracking-[-0.035em] text-[#397f63]`}
+          >
+            <span>Where to find us on</span>
+            <span
+              className={`${scriptFont.className} text-[1.35em] font-normal not-italic tracking-normal text-[#e86b0a]`}
+            >
+              Campus?
             </span>
-            <p className="mt-5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-[#c06204]">Station 01</p>
-            <h2 className="mt-2 text-xl font-black text-[#331b14] dark:text-white">CvSU Imus Campus</h2>
-            <p className="mt-2 text-sm leading-6 text-stone-600 dark:text-stone-400">
-              Campus Gate 2, beside the caretaker shelter.
-            </p>
-            <dl className="mt-5 space-y-3 border-t border-[#4d2803]/10 pt-4 dark:border-white/10">
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <dt className="flex items-center gap-2 text-stone-500 dark:text-stone-400"><Navigation className="h-3.5 w-3.5" /> Landmark</dt>
-                <dd className="font-bold text-[#331b14] dark:text-white">Campus Gate 2</dd>
+          </h1>
+          <p className="mx-auto mt-1 max-w-[500px] text-[13px] leading-[1.35] text-[#563a29]">
+            Meet the furry residents cared for by our automated feeding stations and generous
+            student donors. Every kibble pledge keeps them healthy, fed, and safe.
+          </p>
+        </header>
+
+        {/* Compact Campus Map Container Card */}
+        <div className="relative mt-6 rounded-[28px] border border-[#d48956]/50 bg-[#ffcfae]/40 p-5 shadow-[0_10px_28px_rgba(112,56,16,0.1)] backdrop-blur-sm sm:p-6">
+          {/* Inner Map Layout */}
+          <div className="relative grid min-h-[320px] grid-cols-1 gap-3 rounded-2xl border border-[#e2a378]/40 bg-white/60 p-4 sm:p-5 md:grid-cols-12">
+            {/* Left: New Building */}
+            <div className="flex items-center justify-center rounded-xl border border-stone-200/80 bg-white p-3 shadow-sm md:col-span-2">
+              <span className="[writing-mode:vertical-lr] rotate-180 text-[11px] font-bold tracking-wider text-[#397f63]">
+                New Building
+              </span>
+            </div>
+
+            {/* Center Area: Tall Gymnasium, Thin Top Gate & Bottom Row */}
+            <div className="flex flex-col justify-between gap-3 md:col-span-8">
+              {/* Top Row: items-start keeps the gate thin at the top while the gym expands downward */}
+              <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
+                {/* Maximized Campus Gymnasium (Spans 2 columns and stretches vertically) */}
+                <div className="flex h-36 w-full items-center justify-center rounded-xl border border-stone-200/80 bg-white shadow-sm sm:col-span-2 sm:h-40">
+                  <span
+                    className={`${headingFont.className} text-sm font-bold text-[#397f63] sm:text-base`}
+                  >
+                    Campus Gymnasium
+                  </span>
+                </div>
+
+                {/* Thin Top Campus Gate aligned to the top edge */}
+                <div className="flex h-11 items-center justify-center rounded-xl bg-[#397f63] px-3 text-center shadow-sm sm:h-12">
+                  <span className="text-[11px] font-bold tracking-wide text-white">
+                    Campus Gate
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <dt className="flex items-center gap-2 text-stone-500 dark:text-stone-400"><Clock3 className="h-3.5 w-3.5" /> Access hours</dt>
-                <dd className="font-bold text-[#331b14] dark:text-white">6:00 AM – 6:00 PM</dd>
+
+              {/* Bottom Row: Stray Safe Station, CTMO Bldg, Thin Bottom Gate */}
+              <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-3">
+                {/* Stray Safe Station Box with Animated Pin */}
+                <div className="relative flex h-20 flex-col justify-between overflow-hidden rounded-xl border border-orange-200/80 bg-white p-2.5 shadow-sm">
+                  <span className="text-[10px] font-bold text-[#397f63]">Stray Safe Station</span>
+
+                  <div className="absolute bottom-1.5 left-3 flex flex-col items-center">
+                    <MapPin className="animate-bounce-slow h-6 w-6 text-[#d65e00] drop-shadow-sm" />
+                    <div className="mt-0.5 h-1 w-4 animate-pulse rounded-full bg-stone-300/80" />
+                  </div>
+                </div>
+
+                {/* CTMO Bldg */}
+                <div className="flex h-20 items-center justify-center rounded-xl border border-stone-200/80 bg-white p-2.5 text-center shadow-sm">
+                  <span className="text-[11px] font-bold text-[#4c321d]">CTMO Bldg.</span>
+                </div>
+
+                {/* Thin Bottom Campus Gate matching the top gate's height */}
+                <div className="flex h-11 items-center justify-center rounded-xl bg-[#397f63] px-3 text-center shadow-sm sm:h-12">
+                  <span className="text-[11px] font-bold tracking-wide text-white">
+                    Campus Gate
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <dt className="flex items-center gap-2 text-stone-500 dark:text-stone-400"><Wifi className="h-3.5 w-3.5" /> Station status</dt>
-                <dd className="font-bold text-emerald-700 dark:text-emerald-300">Online</dd>
-              </div>
-            </dl>
-          </section>
-          <section className="rounded-[24px] border border-[#527752]/15 bg-[#edf3e9] p-5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-            <h2 className="text-sm font-extrabold text-[#345638] dark:text-emerald-200">Planning a drop-off?</h2>
-            <p className="mt-2 text-xs leading-5 text-[#526b52] dark:text-emerald-100/70">
-              Submit a food pledge before visiting so a campus volunteer can help coordinate the handoff.
-            </p>
-            <Link href="/donate" className="mt-4 inline-flex text-xs font-bold text-[#416541] underline underline-offset-4 dark:text-emerald-300">
-              Pledge a donation
-            </Link>
-          </section>
-        </aside>
+            </div>
+
+            {/* Right: Old Building */}
+            <div className="flex items-center justify-center rounded-xl border border-stone-200/80 bg-white p-3 shadow-sm md:col-span-2">
+              <span className="[writing-mode:vertical-lr] rotate-180 text-[11px] font-bold tracking-wider text-[#397f63]">
+                Old Building
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

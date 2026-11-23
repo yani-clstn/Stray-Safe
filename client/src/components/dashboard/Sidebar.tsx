@@ -40,11 +40,11 @@ export default function Sidebar({
           type="button"
           aria-label="Close navigation"
           onClick={onToggleMobile}
-          className="fixed inset-0 z-30 bg-[#331b14]/50 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-30 bg-[#243024]/50 backdrop-blur-sm md:hidden"
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#a94f0a] bg-[#c8690a] text-[#fff7e9] transition-[width,transform] duration-300 dark:border-[#6b360f] dark:bg-[#4d2803] md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#6058a0] bg-[#756BAA] text-[#fff7e9] transition-[width,transform] duration-300 dark:border-[#2d2d5a] dark:bg-[#1a1a2e] md:sticky md:top-0 md:h-screen md:translate-x-0 ${
           collapsed ? "md:w-[76px]" : "md:w-64"
         } ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
@@ -54,7 +54,7 @@ export default function Sidebar({
             className={`flex min-w-0 items-center gap-3 ${collapsed ? "md:justify-center" : ""}`}
             onClick={() => mobileOpen && onToggleMobile()}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#fff5e6] text-[#a94f0a] shadow-lg shadow-[#331b14]/15">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FFFFEA] text-[#756BAA] shadow-lg shadow-[#243024]/15">
               <PawPrint className="h-5 w-5" />
             </span>
             <span className={collapsed ? "md:hidden" : ""}>
@@ -95,7 +95,7 @@ export default function Sidebar({
                   collapsed ? "md:justify-center md:px-0" : ""
                 } ${
                   index === 0
-                    ? "bg-[#fff5e6] text-[#71370b]"
+                    ? "bg-[#FFFFEA] text-[#756BAA]"
                     : "text-white/80 hover:bg-white/10 hover:text-white"
                 }`}
               >
