@@ -149,7 +149,7 @@ export default function DashboardPage({
   };
 
   return (
-    <div className="dashboard-page flex min-h-screen w-full bg-[#f7f0e5] text-[#331b14] dark:bg-[#1c1410] dark:text-slate-100">
+    <div className="dashboard-page flex min-h-screen w-full bg-[#FFFFEA] text-[#243024] dark:bg-[#1a1a2e] dark:text-slate-100">
       <Sidebar
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
@@ -170,22 +170,22 @@ export default function DashboardPage({
           <section id="overview" className="scroll-mt-24">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
               <div>
-                <p className="text-xs font-semibold text-[#806b5b] dark:text-slate-400">
+                <p className="text-xs font-semibold text-[#4F5E4F] dark:text-slate-400">
                   Good day, station team <span aria-hidden="true">✦</span>
                 </p>
-                <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#331b14] dark:text-white sm:text-[30px]">
+                <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#243024] dark:text-white sm:text-[30px]">
                   Station overview
                 </h1>
-                <p className="mt-2 text-sm text-[#806b5b] dark:text-slate-400">
+                <p className="mt-2 text-sm text-[#4F5E4F] dark:text-slate-400">
                   Keep an eye on the essentials that keep our community cats safe.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-2 rounded-xl border border-[#eadbc7] bg-[#fffaf2] px-3 py-2 text-xs font-medium text-[#5c4333] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  <CloudSun className="h-4 w-4 text-amber-500" />
+                <div className="inline-flex items-center gap-2 rounded-xl border border-[rgba(192,170,234,0.3)] bg-[#FFFFEA] px-3 py-2 text-xs font-medium text-[#4F5E4F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <CloudSun className="h-4 w-4 text-[#756BAA]" />
                   {weather.condition} · {weather.temp}°C
                 </div>
-                <div className="inline-flex items-center gap-2 rounded-xl border border-[#eadbc7] bg-[#fffaf2] px-3 py-2 text-xs font-medium text-[#806b5b] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                <div className="inline-flex items-center gap-2 rounded-xl border border-[rgba(192,170,234,0.3)] bg-[#FFFFEA] px-3 py-2 text-xs font-medium text-[#4F5E4F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                   Updated {lastUpdated}
                 </div>
               </div>
@@ -195,8 +195,8 @@ export default function DashboardPage({
           <section id="sensors" className="scroll-mt-24">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-[#331b14] dark:text-white">Live telemetry</h2>
-                <p className="mt-1 text-xs text-[#806b5b] dark:text-slate-400">
+                <h2 className="text-sm font-bold text-[#243024] dark:text-white">Live telemetry</h2>
+                <p className="mt-1 text-xs text-[#4F5E4F] dark:text-slate-400">
                   Sensor readings from {station.id}
                 </p>
               </div>
@@ -254,36 +254,36 @@ export default function DashboardPage({
           />
 
           <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,0.8fr)]">
-            <article className="rounded-2xl border border-[#eadbc7] bg-[#fffaf2] p-5 shadow-[0_2px_12px_rgba(76,45,19,0.05)] dark:border-slate-800 dark:bg-slate-900/70 sm:p-6">
+            <article className="rounded-2xl border border-[rgba(192,170,234,0.2)] bg-[#FFFFEA] p-5 shadow-[0_2px_12px_rgba(36,48,36,0.05)] dark:border-slate-800 dark:bg-slate-900/70 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-bold text-[#331b14] dark:text-white">Weekly visits</h2>
-                  <p className="mt-1 text-xs text-[#806b5b] dark:text-slate-400">
+                  <h2 className="text-sm font-bold text-[#243024] dark:text-white">Weekly visits</h2>
+                  <p className="mt-1 text-xs text-[#4F5E4F] dark:text-slate-400">
                     Motion detections across the last seven days
                   </p>
                 </div>
-                <span className="rounded-lg bg-[#e7efe4] px-2.5 py-1.5 text-xs font-bold text-[#527752] dark:bg-emerald-400/10 dark:text-emerald-300">
+                <span className="rounded-lg bg-[#C0AAEA]/20 px-2.5 py-1.5 text-xs font-bold text-[#756BAA] dark:bg-emerald-400/10 dark:text-emerald-300">
                   {weeklyVisits} total
                 </span>
               </div>
               <div
                 role="img"
                 aria-label={`Weekly visits: ${analytics.weeklyVisits.map(({ day, visits }) => `${day} ${visits}`).join(", ")}`}
-                className="mt-6 grid h-48 grid-cols-7 gap-2 border-b border-[#eadbc7] dark:border-slate-700"
+                className="mt-6 grid h-48 grid-cols-7 gap-2 border-b border-[rgba(192,170,234,0.2)] dark:border-slate-700"
               >
                 {analytics.weeklyVisits.map(({ day, visits }) => (
                   <div key={day} className="flex h-full min-w-0 flex-col items-center justify-end gap-2">
-                    <span className="text-[10px] font-semibold text-[#806b5b] dark:text-slate-400">
+                    <span className="text-[10px] font-semibold text-[#4F5E4F] dark:text-slate-400">
                       {visits}
                     </span>
                     <div className="flex w-full flex-1 items-end justify-center">
                       <div
                         aria-hidden="true"
-                        className="w-full max-w-8 rounded-t-md bg-[#c8690a] transition-[height] duration-300"
+                        className="w-full max-w-8 rounded-t-md bg-[#756BAA] transition-[height] duration-300"
                         style={{ height: `${Math.max(8, (visits / weeklyPeak) * 100)}%` }}
                       />
                     </div>
-                    <span className="pb-2 text-[10px] font-medium text-[#806b5b] dark:text-slate-400">
+                    <span className="pb-2 text-[10px] font-medium text-[#4F5E4F] dark:text-slate-400">
                       {day}
                     </span>
                   </div>
@@ -291,27 +291,27 @@ export default function DashboardPage({
               </div>
             </article>
             <aside className="space-y-4">
-              <article className="rounded-2xl border border-[#eadbc7] bg-[#fffaf2] p-5 shadow-[0_2px_12px_rgba(76,45,19,0.05)] dark:border-slate-800 dark:bg-slate-900/70">
+              <article className="rounded-2xl border border-[rgba(192,170,234,0.2)] bg-[#FFFFEA] p-5 shadow-[0_2px_12px_rgba(36,48,36,0.05)] dark:border-slate-800 dark:bg-slate-900/70">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-bold text-[#331b14] dark:text-white">Station alerts</h2>
-                    <p className="mt-1 text-xs text-[#806b5b] dark:text-slate-400">Recent system notices</p>
+                    <h2 className="text-sm font-bold text-[#243024] dark:text-white">Station alerts</h2>
+                    <p className="mt-1 text-xs text-[#4F5E4F] dark:text-slate-400">Recent system notices</p>
                   </div>
-                  <span className="rounded-full bg-[#f8ead7] px-2.5 py-1 text-[10px] font-bold text-[#a94f0a] dark:bg-amber-400/10 dark:text-amber-300">
+                  <span className="rounded-full bg-[#C0AAEA]/20 px-2.5 py-1 text-[10px] font-bold text-[#756BAA] dark:bg-amber-400/10 dark:text-amber-300">
                     {alerts.length} recent
                   </span>
                 </div>
                 <ul className="mt-4 space-y-3">
                   {alerts.map((alert) => (
-                    <li key={alert.id} className="flex gap-3 rounded-xl bg-[#fbf4e9] p-3 dark:bg-slate-800/70">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f1dfc7] text-xs font-extrabold text-[#a94f0a] dark:bg-amber-400/10 dark:text-amber-300">
+                    <li key={alert.id} className="flex gap-3 rounded-xl bg-[rgba(255,255,234,0.8)] p-3 dark:bg-slate-800/70">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#C0AAEA]/30 text-xs font-extrabold text-[#756BAA] dark:bg-amber-400/10 dark:text-amber-300">
                         !
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-xs font-bold text-[#493326] dark:text-slate-100">
+                        <span className="block text-xs font-bold text-[#243024] dark:text-slate-100">
                           {alert.title}
                         </span>
-                        <span className="mt-1 block text-[11px] leading-relaxed text-[#806b5b] dark:text-slate-400">
+                        <span className="mt-1 block text-[11px] leading-relaxed text-[#4F5E4F] dark:text-slate-400">
                           {alert.description}
                         </span>
                       </span>
@@ -324,28 +324,28 @@ export default function DashboardPage({
                   )}
                 </ul>
               </article>
-              <article className="rounded-2xl border border-[#eadbc7] bg-[#fffaf2] p-5 shadow-[0_2px_12px_rgba(76,45,19,0.05)] dark:border-slate-800 dark:bg-slate-900/70">
+              <article className="rounded-2xl border border-[rgba(192,170,234,0.2)] bg-[#FFFFEA] p-5 shadow-[0_2px_12px_rgba(36,48,36,0.05)] dark:border-slate-800 dark:bg-slate-900/70">
                 <div className="flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
                     <ShieldCheck className="h-4 w-4" />
                   </span>
-                  <h2 className="text-sm font-bold text-[#331b14] dark:text-white">Station health</h2>
+                  <h2 className="text-sm font-bold text-[#243024] dark:text-white">Station health</h2>
                 </div>
                 <dl className="mt-5 space-y-3">
                   <div className="flex items-center justify-between gap-3 text-xs">
-                    <dt className="text-[#806b5b] dark:text-slate-400">Connection</dt>
+                    <dt className="text-[#4F5E4F] dark:text-slate-400">Connection</dt>
                     <dd className="font-bold capitalize text-emerald-700 dark:text-emerald-300">{station.status}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-3 text-xs">
-                    <dt className="text-[#806b5b] dark:text-slate-400">Operating hours</dt>
-                    <dd className="font-semibold text-[#5c4333] dark:text-slate-200">{station.operationHours}</dd>
+                    <dt className="text-[#4F5E4F] dark:text-slate-400">Operating hours</dt>
+                    <dd className="font-semibold text-[#4F5E4F] dark:text-slate-200">{station.operationHours}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-3 text-xs">
-                    <dt className="text-[#806b5b] dark:text-slate-400">Community visits</dt>
-                    <dd className="font-semibold text-[#5c4333] dark:text-slate-200">{weeklyVisits} this week</dd>
+                    <dt className="text-[#4F5E4F] dark:text-slate-400">Community visits</dt>
+                    <dd className="font-semibold text-[#4F5E4F] dark:text-slate-200">{weeklyVisits} this week</dd>
                   </div>
                 </dl>
-                <div className="mt-5 flex items-center gap-2 border-t border-[#f0e7db] pt-4 text-[11px] leading-relaxed text-[#806b5b] dark:border-slate-800 dark:text-slate-400">
+                <div className="mt-5 flex items-center gap-2 border-t border-[rgba(192,170,234,0.2)] pt-4 text-[11px] leading-relaxed text-[#4F5E4F] dark:border-slate-800 dark:text-slate-400">
                   <Radio className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   All station sensors are sending data.
                 </div>
@@ -353,13 +353,13 @@ export default function DashboardPage({
               <button
                 type="button"
                 onClick={onNavigateContributions}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/80 p-4 text-left transition-colors hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/30 dark:hover:bg-amber-950/50"
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#C0AAEA]/50 bg-[#FFFFEA] p-4 text-left transition-colors hover:bg-[#C0AAEA]/15 dark:border-amber-900/60 dark:bg-amber-950/30 dark:hover:bg-amber-950/50"
               >
                 <span>
-                  <span className="block text-xs font-bold text-amber-900 dark:text-amber-200">Support the station</span>
-                  <span className="mt-1 block text-[11px] text-amber-800/70 dark:text-amber-300/70">Help keep food and water available.</span>
+                  <span className="block text-xs font-bold text-[#243024] dark:text-amber-200">Support the station</span>
+                  <span className="mt-1 block text-[11px] text-[#243024]/70 dark:text-amber-300/70">Help keep food and water available.</span>
                 </span>
-                <HeartHandshake className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+                <HeartHandshake className="h-4 w-4 shrink-0 text-[#756BAA] dark:text-amber-300" aria-hidden="true" />
               </button>
             </aside>
           </section>

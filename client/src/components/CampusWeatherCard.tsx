@@ -63,13 +63,13 @@ export function CampusWeatherCard() {
     <div className="p-4 rounded-2xl border bg-card text-card-foreground shadow-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600">
+          <div className="p-2.5 rounded-xl bg-[#756BAA]/10 text-[#756BAA]">
             {weather.isRainy ? (
               <CloudRain className="w-5 h-5 text-blue-500" />
             ) : weather.isHighHeat ? (
               <AlertTriangle className="w-5 h-5 text-red-500" />
             ) : (
-              <CloudSun className="w-5 h-5 text-amber-500" />
+              <CloudSun className="w-5 h-5 text-[#756BAA]" />
             )}
           </div>
           <div>

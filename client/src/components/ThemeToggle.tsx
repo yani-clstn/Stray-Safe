@@ -23,7 +23,7 @@ export function ThemeToggle() {
       className="p-2 rounded-xl bg-card border border-border text-foreground hover:bg-primary/20 transition-colors flex items-center justify-center"
       aria-label="Toggle Theme"
     >
-      {isDark ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-amber-900" />}
+      {isDark ? <Sun className="w-5 h-5 text-[#C0AAEA]" /> : <Moon className="w-5 h-5 text-[#756BAA]" />}
     </button>
   );
 }
