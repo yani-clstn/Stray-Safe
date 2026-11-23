@@ -1,19 +1,71 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { Great_Vibes, Staatliches } from "next/font/google";
+import { Home, ArrowLeft } from "lucide-react";
+
+const staatlichesFont = Staatliches({ subsets: ["latin"], weight: ["400"] });
+const scriptFont = Great_Vibes({ subsets: ["latin"], weight: "400" });
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-[65vh] max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
-      <Image src="/images/cat-surprised.webp" alt="" width={180} height={180} className="h-36 w-36 object-contain" />
-      <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.2em] text-[#c06204]">404 · page not found</p>
-      <h1 className="mt-2 text-4xl font-black tracking-tight text-[#331b14] dark:text-white">That path wandered off.</h1>
-      <p className="mt-3 max-w-md text-sm leading-6 text-stone-600 dark:text-stone-400">
-        We could not find the page you were looking for. Head back to the Stray Safe home page.
-      </p>
-      <Link href="/" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#c8690a] px-5 py-3 text-sm font-bold text-white hover:bg-[#a95408]">
-        <ArrowLeft className="h-4 w-4" /> Back home
-      </Link>
-    </main>
+    <section className="fixed inset-0 z-50 flex h-[100svh] w-full items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,_#756BAA_0%,_#C0AAEA_45%,_#FFFFEA_100%)] px-6">
+      
+      {/* Giant Surprised Cat anchored on the bottom-left */}
+      <div className="absolute -bottom-10 -left-16 md:-left-8 lg:-left-4 z-10 h-[520px] w-[520px] lg:h-[620px] lg:w-[620px] pointer-events-none">
+        <Image
+          src="/images/cat-huh.png"
+          alt="Surprised Stray Cat"
+          fill
+          priority
+          className="object-contain object-bottom-left drop-shadow-xl"
+        />
+      </div>
+
+      {/* Centered Content Container with left offset to balance the giant cat */}
+      <div className="relative z-20 mx-auto flex w-full max-w-4xl flex-col items-center text-center md:pl-32 lg:pl-40">
+        
+        {/* Giant Staatliches 404 Number */}
+        <span className={`${staatlichesFont.className} text-8xl font-normal tracking-wider text-white/75 drop-shadow-sm sm:text-9xl md:text-[11rem] leading-none`}>
+          404
+        </span>
+
+        {/* Script Subtitle */}
+        <h1 className={`${scriptFont.className} mt-1 md:mt-1 text-4xl font-normal text-ss-muted-ink sm:text-5xl md:text-6xl`}>
+          Page Not Found
+        </h1>
+
+        {/* Description */}
+        <p className="mt-4 max-w-md text-xs font-medium leading-relaxed text-[#243024] sm:text-sm">
+          The page you are looking for doesn&apos;t exist, has been moved, or perhaps took a detour past the station. Let&apos;s get you back to safety.
+        </p>
+
+        {/* Action Buttons */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3.5">
+          
+          {/* Back to Home Button */}
+          <Link
+            href="/"
+            className="flex items-center gap-2 rounded-xl bg-ss-olive px-5 py-3 text-xs font-bold text-[#FFFFEA] shadow-md transition-all duration-200 hover:bg-ss-olive hover:shadow-lg sm:text-sm"
+          >
+            <Home className="h-4 w-4" />
+            Back to Home
+          </Link>
+
+          {/* Go Back Button */}
+          <button
+            type="button"
+            onClick={() => window.history.back()}
+            className="flex items-center gap-2 rounded-xl border-2 border-ss-olive/40 bg-[#FFFFEA]/70 px-5 py-3 text-xs font-bold text-ss-grape backdrop-blur-sm transition-all duration-200 hover:bg-[#C2D198]/50 sm:text-sm"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Go Back
+          </button>
+
+        </div>
+      </div>
+
+    </section>
   );
 }

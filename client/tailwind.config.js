@@ -44,6 +44,16 @@ export default {
         },
         amber: colors.amber,
         stone: colors.stone,
+        // StraySafe brand palette
+        ss: {
+          grape:      "var(--ss-grape)",
+          sage:       "var(--ss-sage)",
+          ivory:      "var(--ss-ivory)",
+          wisteria:   "var(--ss-wisteria)",
+          olive:      "var(--ss-olive)",
+          ink:        "var(--ss-ink)",
+          "muted-ink":"var(--ss-muted-ink)",
+        },
       },
     },
   },

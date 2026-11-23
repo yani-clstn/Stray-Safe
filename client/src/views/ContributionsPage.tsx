@@ -72,7 +72,7 @@ export default function ContributionsPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-slate-800">
         <div>
           <h2 className="text-lg font-bold tracking-tight flex items-center gap-2 text-stone-900 dark:text-slate-100">
-            <GitCommit className="w-5 h-5 text-amber-500" /> Restock Contributions Timeline
+            <GitCommit className="w-5 h-5 text-[#756BAA]" /> Restock Contributions Timeline
           </h2>
           <p className="text-xs text-stone-500 dark:text-slate-400 font-medium">
             Auditable history of verified food logs and station replenishment activities
@@ -87,7 +87,7 @@ export default function ContributionsPage() {
               onClick={() => setIsDropdownOpen(!isDropdownOpen)}
               className="rounded-xl px-3.5 h-9 text-xs font-semibold border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm gap-2 text-stone-800 dark:text-slate-200"
             >
-              <CalendarIcon className="w-3.5 h-3.5 text-amber-500" />
+              <CalendarIcon className="w-3.5 h-3.5 text-[#756BAA]" />
               <span>{selectedDateFilter}</span>
               <ChevronDown className="w-3.5 h-3.5 opacity-70" />
             </Button>
@@ -106,12 +106,12 @@ export default function ContributionsPage() {
                     }}
                     className={`w-full text-left px-3.5 py-2 text-xs font-medium flex items-center justify-between transition-colors ${
                       selectedDateFilter === option
-                        ? "bg-amber-500/20 text-amber-950 dark:text-amber-300 font-bold"
+                        ? "bg-[#C0AAEA]/20 text-[#243024] dark:text-amber-300 font-bold"
                         : "hover:bg-stone-100 dark:hover:bg-slate-800 text-stone-700 dark:text-slate-300"
                     }`}
                   >
                     <span>{option}</span>
-                    {selectedDateFilter === option && <CheckCircle2 className="w-3.5 h-3.5 text-amber-500" />}
+                    {selectedDateFilter === option && <CheckCircle2 className="w-3.5 h-3.5 text-[#756BAA]" />}
                   </button>
                 ))}
               </div>
@@ -131,7 +131,7 @@ export default function ContributionsPage() {
           Object.entries(groupedLogs).map(([dateGroup, logs]) => (
             <div key={dateGroup} className="space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 px-1 text-stone-700 dark:text-slate-300">
-                <Calendar className="w-3.5 h-3.5 text-amber-500" /> Restocks on {dateGroup}
+                <Calendar className="w-3.5 h-3.5 text-[#756BAA]" /> Restocks on {dateGroup}
               </h3>
 
               <Card className="rounded-3xl border border-stone-300/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
@@ -157,7 +157,7 @@ export default function ContributionsPage() {
                           <CheckCircle2 className="w-3 h-3 mr-1" /> {log.status}
                         </Badge>
 
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-xl border border-[#756BAA]/30 bg-[#C0AAEA]/15 text-[#756BAA] dark:text-[#C0AAEA]">
                           +{log.kg} kg
                         </span>
 

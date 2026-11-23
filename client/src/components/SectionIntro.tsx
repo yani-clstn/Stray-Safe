@@ -15,10 +15,10 @@ export default function SectionIntro({
 }: SectionIntroProps) {
   return (
     <div className={`max-w-3xl ${centered ? "mx-auto text-center" : ""}`}>
-      <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#c06204] dark:text-[#edb06f]">
+      <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#756BAA] dark:text-[#C0AAEA]">
         {eyebrow}
       </p>
-      <h1 className="mt-3 text-4xl font-black leading-[1.08] tracking-[-0.04em] text-[#331b14] dark:text-[#fff7ed] sm:text-5xl lg:text-6xl">
+      <h1 className="mt-3 text-4xl font-black leading-[1.08] tracking-[-0.04em] text-[#243024] dark:text-[#FFFFEA] sm:text-5xl lg:text-6xl">
         {title}
       </h1>
       {description && (

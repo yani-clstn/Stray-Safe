@@ -24,17 +24,17 @@ export default function AboutPage() {
           {/* Centered Heading */}
           <div className="mb-8">
             <h1
-              className={`${syne.className} text-[clamp(2rem,3.8vw,3.4rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#527752]`}
+              className={`${syne.className} text-[clamp(2rem,3.8vw,3.4rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#243024]`}
             >
-              Our Care, <span className="text-[#d96b00]">Our Mission</span>
+              Our Care, <span className="text-[#756BAA]">Our Mission</span>
             </h1>
           </div>
 
           {/* Side-by-Side Cards */}
           <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
             {/* Card 1: The Challenge */}
-            <article className="flex flex-col justify-start rounded-[28px] border border-[#765238]/75 bg-[#fff9f0]/15 px-7 py-6 text-[#4c321d] backdrop-blur-[1px] sm:px-9 sm:py-7">
-              <h2 className="text-center text-lg font-bold uppercase tracking-wide text-[#69431f]">
+            <article className="flex flex-col justify-start rounded-[28px] border border-[rgba(117,107,170,0.2)] bg-[rgba(255,255,234,0.7)] px-7 py-6 text-[#243024] backdrop-blur-[1px] sm:px-9 sm:py-7">
+              <h2 className="text-center text-lg font-bold uppercase tracking-wide text-[#243024]">
                 THE CHALLENGE
               </h2>
               <p className="mt-4 text-justify text-[14px] leading-[1.45] sm:text-[15px]">
@@ -47,8 +47,8 @@ export default function AboutPage() {
             </article>
 
             {/* Card 2: Our Solution */}
-            <article className="flex flex-col justify-start rounded-[28px] border border-[#765238]/75 bg-[#fff9f0]/15 px-7 py-6 text-[#4c321d] backdrop-blur-[1px] sm:px-9 sm:py-7">
-              <h2 className="text-center text-lg font-bold uppercase tracking-wide text-[#69431f]">
+            <article className="flex flex-col justify-start rounded-[28px] border border-[rgba(117,107,170,0.2)] bg-[rgba(255,255,234,0.7)] px-7 py-6 text-[#243024] backdrop-blur-[1px] sm:px-9 sm:py-7">
+              <h2 className="text-center text-lg font-bold uppercase tracking-wide text-[#243024]">
                 OUR SOLUTION
               </h2>
               <p className="mt-4 text-justify text-[14px] leading-[1.45] sm:text-[15px]">
@@ -67,13 +67,13 @@ export default function AboutPage() {
           <div className="mt-9 flex flex-wrap items-center justify-center gap-6">
             <Link
               href="/dashboard"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#df6900] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#bd5900]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#756BAA] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#6058a0]"
             >
               View Dashboard <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/donate"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#397f63] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#2f6d54]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#608460] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#527252]"
             >
               Pledge a Food <ArrowRight className="h-4 w-4" />
             </Link>

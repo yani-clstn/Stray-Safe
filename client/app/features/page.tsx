@@ -70,26 +70,26 @@ export default function FeaturesPage() {
           {/* Left Column: Heading, Subtitle, and CTA Buttons */}
           <div className="max-w-[580px] md:translate-y-9">
             <h1
-              className={`${syne.className} text-[clamp(1.8rem,3.4vw,3.15rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#527752]`}
+              className={`${syne.className} text-[clamp(1.8rem,3.4vw,3.15rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#243024]`}
             >
               Smart hardware
-              <span className="block text-[#d96b00]">powered by community care.</span>
+              <span className="block text-[#756BAA]">powered by community care.</span>
             </h1>
 
-            <p className="mt-7 max-w-[460px] text-[14px] leading-[1.45] text-[#3d291b] sm:text-[15.5px]">
+            <p className="mt-7 max-w-[460px] text-[14px] leading-[1.45] text-[#243024] sm:text-[15.5px]">
               Our automated station handles the daily dispensing—your food pledges keep the reservoir full.
             </p>
 
             <div className="mt-12 flex flex-wrap gap-5">
               <Link
                 href="/dashboard"
-                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#df6900] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#bd5900]"
+                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#756BAA] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#6058a0]"
               >
                 View Dashboard <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/donate"
-                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#397f63] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#2f6d54]"
+                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#608460] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#527252]"
               >
                 Pledge a Food <ArrowRight className="h-4 w-4" />
               </Link>
@@ -102,12 +102,12 @@ export default function FeaturesPage() {
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
-            <article className="flex min-h-[290px] w-full flex-col justify-between rounded-[28px] border border-[#765238]/75 bg-[#fff9f0]/15 px-7 py-8 text-[#4c321d] backdrop-blur-[1px] transition-all duration-300 sm:px-9 sm:py-9">
-              <h2 className="text-center text-lg font-bold tracking-wide text-[#5a3818] sm:text-[19px]">
+            <article className="flex min-h-[290px] w-full flex-col justify-between rounded-[28px] border border-[rgba(117,107,170,0.2)] bg-[rgba(255,255,234,0.7)] px-7 py-8 text-[#243024] backdrop-blur-[1px] transition-all duration-300 sm:px-9 sm:py-9">
+              <h2 className="text-center text-lg font-bold tracking-wide text-[#243024] sm:text-[19px]">
                 {currentFeature.title}
               </h2>
 
-              <p className="my-auto py-4 text-left text-[14px] leading-[1.5] text-[#4c321d]/95 sm:text-[15.5px]">
+              <p className="my-auto py-4 text-left text-[14px] leading-[1.5] text-[#243024]/95 sm:text-[15.5px]">
                 {currentFeature.description}
               </p>
 
@@ -117,7 +117,7 @@ export default function FeaturesPage() {
                   type="button"
                   onClick={prevSlide}
                   aria-label="Previous feature"
-                  className="rounded-full border border-[#765238]/30 p-1.5 text-[#5a3818] transition hover:bg-[#765238]/10"
+                  className="rounded-full border border-[rgba(117,107,170,0.3)] p-1.5 text-[#243024] transition hover:bg-[rgba(117,107,170,0.1)]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -131,8 +131,8 @@ export default function FeaturesPage() {
                       aria-label={`View ${item.title}`}
                       className={`h-2 rounded-full transition-all ${
                         idx === activeIndex
-                          ? "w-6 bg-[#d96b00]"
-                          : "w-2 bg-[#765238]/35 hover:bg-[#765238]/60"
+                          ? "w-6 bg-[#756BAA]"
+                          : "w-2 bg-[rgba(117,107,170,0.35)] hover:bg-[rgba(117,107,170,0.6)]"
                       }`}
                     />
                   ))}
@@ -142,7 +142,7 @@ export default function FeaturesPage() {
                   type="button"
                   onClick={nextSlide}
                   aria-label="Next feature"
-                  className="rounded-full border border-[#765238]/30 p-1.5 text-[#5a3818] transition hover:bg-[#765238]/10"
+                  className="rounded-full border border-[rgba(117,107,170,0.3)] p-1.5 text-[#243024] transition hover:bg-[rgba(117,107,170,0.1)]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
