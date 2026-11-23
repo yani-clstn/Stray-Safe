@@ -1,154 +1,433 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Image from "next/image";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { Syne } from "next/font/google";
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useTransform,
+} from "framer-motion";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  SlidersHorizontal,
+  Activity,
+  Sun,
+  HeartHandshake,
+  Sparkles,
+} from "lucide-react";
 
-const syne = Syne({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
+const syne = Syne({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+});
 
-const features = [
+interface FeatureItem {
+  id: string;
+  shortLabel: string;
+  title: string;
+  badge: string;
+  description: string;
+  interactiveLabel: string;
+  interactiveFeedback: string;
+  accentHex: string;
+  glowRgba: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}
+
+const FEATURES: FeatureItem[] = [
   {
+    id: "dispensing",
+    shortLabel: "Dispensing",
     title: "Precision Smart Dispensing",
+    badge: "Scheduled Portions",
     description:
       "Automatically measures and drops exact portion sizes to eliminate food waste and maintain daily freshness.",
+    interactiveLabel: "Simulate Portion Drop",
+    interactiveFeedback: "Measured kibble portion dropped cleanly · Zero spill",
+    accentHex: "#756BAA",
+    glowRgba: "rgba(192, 170, 234, 0.42)",
+    Icon: SlidersHorizontal,
   },
   {
+    id: "telemetry",
+    shortLabel: "Telemetry",
     title: "Real-Time Telemetry & Levels",
+    badge: "Sensor Sync",
     description:
       "Tracks remaining food and water reserves continuously via ultrasonic sensors, alerting volunteers before reservoirs run empty.",
+    interactiveLabel: "Ping Ultrasonic Sensor",
+    interactiveFeedback: "Hopper & water bowl levels synced to live dashboard",
+    accentHex: "#608460",
+    glowRgba: "rgba(194, 209, 152, 0.52)",
+    Icon: Activity,
   },
   {
+    id: "solar",
+    shortLabel: "Solar Power",
     title: "Solar-Powered Autonomy",
+    badge: "Off-Grid Ready",
     description:
       "Operates off-grid using integrated solar panels and battery storage for uninterrupted 24/7 campus feeding cycles.",
+    interactiveLabel: "Check Solar Harvest",
+    interactiveFeedback: "Solar panel charging battery smoothly for 24/7 uptime",
+    accentHex: "#756BAA",
+    glowRgba: "rgba(194, 209, 152, 0.48)",
+    Icon: Sun,
   },
   {
+    id: "pledges",
+    shortLabel: "Pledges",
     title: "Transparent Community Pledges",
+    badge: "Student Driven",
     description:
       "Connects students and campus organizations directly to restock schedules, logging every kibble donation publicly.",
+    interactiveLabel: "Send Cheer Ripple",
+    interactiveFeedback: "Community care ripple sent toward campus restocks",
+    accentHex: "#608460",
+    glowRgba: "rgba(192, 170, 234, 0.42)",
+    Icon: HeartHandshake,
   },
 ];
 
+const EASE = [0.22, 1, 0.36, 1] as const;
+
 export default function FeaturesPage() {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
+  const [pulseKey, setPulseKey] = useState(0);
 
-  const prevSlide = () => {
-    setActiveIndex((prev) => (prev === 0 ? features.length - 1 : prev - 1));
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start start", "end end"],
+  });
+
+  const bgBlobY = useTransform(scrollYProgress, [0, 1], [0, 80]);
+  const bgWaveY = useTransform(scrollYProgress, [0, 1], [0, -55]);
+
+  const goToIndex = (nextIdx: number) => {
+    const normalized = (nextIdx + FEATURES.length) % FEATURES.length;
+    setDirection(normalized >= activeIndex ? 1 : -1);
+    setActiveIndex(normalized);
   };
 
-  const nextSlide = () => {
-    setActiveIndex((prev) => (prev === features.length - 1 ? 0 : prev + 1));
-  };
+  const prevSlide = () => goToIndex(activeIndex - 1);
+  const nextSlide = () => goToIndex(activeIndex + 1);
 
   useEffect(() => {
     if (isPaused) return;
-    const timer = setInterval(() => {
-      setActiveIndex((prev) => (prev === features.length - 1 ? 0 : prev + 1));
-    }, 4500);
-    return () => clearInterval(timer);
+    const timer = window.setInterval(() => {
+      setDirection(1);
+      setActiveIndex((prev) => (prev + 1) % FEATURES.length);
+    }, 4800);
+    return () => window.clearInterval(timer);
   }, [isPaused]);
 
-  const currentFeature = features[activeIndex];
+  const currentFeature = FEATURES[activeIndex];
+  const ActiveIcon = currentFeature.Icon;
 
   return (
-    <div className="relative isolate">
-      <section className="relative isolate grid min-h-[calc(100svh-4.5rem)] overflow-hidden">
-        <Image
-          src="/images/volunteer-with-stray.jpg"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-[center_90%] saturate-[0.45] grayscale-[0.35]"
+    <div
+      ref={containerRef}
+      className="relative isolate min-h-[calc(100svh-4.5rem)] bg-[#FFFFEA] text-[#243024] overflow-x-clip"
+    >
+      {/* 1. Animated Ambient Background Layer */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden z-0"
+      >
+        {/* Reactive Feature Aura */}
+        <motion.div
+          animate={{
+            background: `radial-gradient(circle at 72% 35%, ${currentFeature.glowRgba}, transparent 58%), radial-gradient(circle at 18% 78%, rgba(194, 209, 152, 0.35), transparent 56%)`,
+          }}
+          transition={{ duration: 0.75, ease: "easeInOut" }}
+          className="absolute inset-0"
         />
-        <div aria-hidden="true" className="landing-hero-overlay absolute inset-0" />
 
-        <div className="relative mx-auto grid w-[82%] max-w-[1180px] items-center gap-8 py-10 md:-translate-y-14 md:grid-cols-[0.95fr_1fr] md:gap-10 md:py-12">
-          {/* Left Column: Heading, Subtitle, and CTA Buttons */}
-          <div className="max-w-[580px] md:translate-y-9">
-            <h1
-              className={`${syne.className} text-[clamp(1.8rem,3.4vw,3.15rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#243024]`}
-            >
-              Smart hardware
-              <span className="block text-[#756BAA]">powered by community care.</span>
-            </h1>
+        {/* Drifting Lavender Cloud */}
+        <motion.div
+          style={{ y: bgBlobY }}
+          animate={{
+            x: [0, 26, -14, 0],
+            scale: [1, 1.07, 0.96, 1],
+          }}
+          transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute -top-24 right-[8%] h-96 w-96 rounded-full bg-[#C0AAEA]/30 blur-3xl"
+        />
 
-            <p className="mt-7 max-w-[460px] text-[14px] leading-[1.45] text-[#243024] sm:text-[15.5px]">
-              Our automated station handles the daily dispensing—your food pledges keep the reservoir full.
-            </p>
+        {/* Drifting Sage Cloud */}
+        <motion.div
+          style={{ y: bgWaveY }}
+          animate={{
+            x: [0, -24, 14, 0],
+            scale: [1.04, 0.96, 1.06, 1.04],
+          }}
+          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute -bottom-24 left-[5%] h-[25rem] w-[25rem] rounded-full bg-[#C2D198]/38 blur-3xl"
+        />
 
-            <div className="mt-12 flex flex-wrap gap-5">
-              <Link
-                href="/dashboard"
-                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#756BAA] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#6058a0]"
-              >
-                View Dashboard <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/donate"
-                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#608460] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#527252]"
-              >
-                Pledge a Food <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
+        {/* Animated Telemetry Wave Ribbons */}
+        <svg
+          viewBox="0 0 1440 340"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 w-full h-64 opacity-50"
+        >
+          <motion.path
+            animate={{
+              stroke: currentFeature.accentHex,
+              d:
+                activeIndex === 0
+                  ? "M0,190 C300,115 620,255 960,165 C1180,108 1320,185 1440,145"
+                  : activeIndex === 1
+                    ? "M0,165 C280,235 580,95 920,210 C1150,285 1300,120 1440,175"
+                    : activeIndex === 2
+                      ? "M0,210 C340,140 660,220 990,130 C1200,75 1330,155 1440,120"
+                      : "M0,180 C320,245 640,135 970,195 C1190,235 1320,150 1440,165",
+            }}
+            transition={{ type: "spring", stiffness: 110, damping: 22 }}
+            fill="none"
+            strokeWidth="2"
+            strokeOpacity="0.35"
+          />
 
-          {/* Right Column: Interactive Features Carousel Card */}
-          <div
-            className="w-full max-w-[min(455px,40vw)] justify-self-end md:translate-x-4 md:translate-y-10"
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => setIsPaused(false)}
+          <motion.path
+            animate={{
+              stroke: currentFeature.accentHex,
+              d:
+                activeIndex === 0
+                  ? "M0,235 C340,175 680,285 1020,205 C1220,158 1350,225 1440,195"
+                  : activeIndex === 1
+                    ? "M0,215 C320,275 640,150 980,245 C1200,305 1340,175 1440,220"
+                    : activeIndex === 2
+                      ? "M0,250 C360,190 700,265 1040,180 C1230,135 1350,200 1440,175"
+                      : "M0,225 C350,280 680,180 1010,235 C1220,270 1350,195 1440,210",
+            }}
+            transition={{ type: "spring", stiffness: 100, damping: 24 }}
+            fill="none"
+            strokeWidth="1.5"
+            strokeDasharray="6 8"
+            strokeOpacity="0.28"
+          />
+        </svg>
+      </div>
+
+      {/* 2. Foreground Two-Column Showcase */}
+      <section className="relative z-10 mx-auto grid min-h-[calc(100svh-4.5rem)] w-[88%] max-w-[1180px] items-center gap-10 py-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
+        {/* Left Column: Editorial Headline, Subtitle & CTAs */}
+        <div className="max-w-[580px] space-y-6">
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: EASE }}
+            className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#756BAA]"
           >
-            <article className="flex min-h-[290px] w-full flex-col justify-between rounded-[28px] border border-[rgba(117,107,170,0.2)] bg-[rgba(255,255,234,0.7)] px-7 py-8 text-[#243024] backdrop-blur-[1px] transition-all duration-300 sm:px-9 sm:py-9">
-              <h2 className="text-center text-lg font-bold tracking-wide text-[#243024] sm:text-[19px]">
-                {currentFeature.title}
-              </h2>
+            Station Capabilities &middot; CvSU - Imus
+          </motion.p>
 
-              <p className="my-auto py-4 text-left text-[14px] leading-[1.5] text-[#243024]/95 sm:text-[15.5px]">
-                {currentFeature.description}
-              </p>
+          <motion.h1
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
+            className={`${syne.className} text-[clamp(2rem,3.6vw,3.3rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#243024]`}
+          >
+            Smart hardware
+            <span className="block text-[#756BAA]">
+              powered by community care.
+            </span>
+          </motion.h1>
 
-              {/* Subtle Carousel Controls */}
-              <div className="flex items-center justify-between pt-2">
+          <motion.p
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.16, ease: EASE }}
+            className="max-w-[460px] text-sm leading-relaxed text-[#4F5E4F] sm:text-[15.5px]"
+          >
+            Our automated station handles the daily dispensing—your food pledges
+            keep the reservoir full.
+          </motion.p>
+
+          {/* Quick Feature Selector Tabs */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.22, ease: EASE }}
+            className="flex flex-wrap gap-2 pt-1"
+          >
+            {FEATURES.map((item, idx) => {
+              const isSelected = idx === activeIndex;
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={prevSlide}
-                  aria-label="Previous feature"
-                  className="rounded-full border border-[rgba(117,107,170,0.3)] p-1.5 text-[#243024] transition hover:bg-[rgba(117,107,170,0.1)]"
+                  onClick={() => goToIndex(idx)}
+                  className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    isSelected
+                      ? "text-[#FFFFEA]"
+                      : "bg-white/75 text-[#243024] border border-[#756BAA]/20 hover:border-[#756BAA]/45"
+                  }`}
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-
-                <div className="flex items-center gap-2">
-                  {features.map((item, idx) => (
-                    <button
-                      key={item.title}
-                      type="button"
-                      onClick={() => setActiveIndex(idx)}
-                      aria-label={`View ${item.title}`}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === activeIndex
-                          ? "w-6 bg-[#756BAA]"
-                          : "w-2 bg-[rgba(117,107,170,0.35)] hover:bg-[rgba(117,107,170,0.6)]"
-                      }`}
+                  {isSelected && (
+                    <motion.span
+                      layoutId="activeFeatureTab"
+                      transition={{
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 30,
+                      }}
+                      className="absolute inset-0 rounded-full bg-[#756BAA]"
                     />
-                  ))}
+                  )}
+                  <span className="relative z-10">{item.shortLabel}</span>
+                </button>
+              );
+            })}
+          </motion.div>
+
+          {/* Primary CTAs */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.28, ease: EASE }}
+            className="flex flex-wrap gap-4 pt-2"
+          >
+            <Link
+              href="/dashboard"
+              className="group inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#756BAA] px-5 py-2.5 text-sm font-bold text-[#FFFFEA] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#6058a0]"
+            >
+              <span>View Dashboard</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+            </Link>
+            <Link
+              href="/donate"
+              className="group inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#608460] px-5 py-2.5 text-sm font-bold text-[#FFFFEA] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#527252]"
+            >
+              <span>Pledge a Food</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+            </Link>
+          </motion.div>
+        </div>
+
+        {/* Right Column: Interactive Animated Feature Card */}
+        <div
+          className="w-full max-w-[490px] justify-self-center lg:justify-self-end"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+        >
+          <article className="relative flex min-h-[340px] w-full flex-col justify-between rounded-[28px] border border-[#756BAA]/25 bg-white/85 px-7 py-7 text-[#243024] shadow-md backdrop-blur-md sm:px-9 sm:py-8">
+            <AnimatePresence mode="wait" custom={direction}>
+              <motion.div
+                key={currentFeature.id}
+                custom={direction}
+                initial={{ opacity: 0, x: direction * 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: direction * -24 }}
+                transition={{ duration: 0.34, ease: EASE }}
+                className="space-y-4"
+              >
+                {/* Top Row: Animated Icon + Badge */}
+                <div className="flex items-center justify-between gap-3">
+                  <motion.div
+                    animate={{ y: [0, -3, 0] }}
+                    transition={{
+                      duration: 2.8,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
+                    className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#C0AAEA]/30 text-[#756BAA]"
+                  >
+                    <ActiveIcon className="h-5 w-5" />
+                  </motion.div>
+
+                  <span className="rounded-full bg-[#C2D198]/45 px-3 py-1 text-[11px] font-bold text-[#243024]">
+                    {currentFeature.badge}
+                  </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={nextSlide}
-                  aria-label="Next feature"
-                  className="rounded-full border border-[rgba(117,107,170,0.3)] p-1.5 text-[#243024] transition hover:bg-[rgba(117,107,170,0.1)]"
+                <h2
+                  className={`${syne.className} text-xl font-bold tracking-tight text-[#243024] sm:text-[22px]`}
                 >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                  {currentFeature.title}
+                </h2>
+
+                <p className="text-sm leading-relaxed text-[#4F5E4F] sm:text-[15px]">
+                  {currentFeature.description}
+                </p>
+
+                {/* Interactive Micro-Pulse Playground */}
+                <div className="rounded-2xl bg-[#FFFFEA] border border-[#756BAA]/15 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPulseKey((k) => k + 1)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#756BAA]/12 hover:bg-[#756BAA]/20 text-[#756BAA] px-3 py-1.5 text-xs font-bold transition cursor-pointer w-fit"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{currentFeature.interactiveLabel}</span>
+                  </button>
+
+                  <AnimatePresence mode="wait">
+                    <motion.span
+                      key={`${currentFeature.id}-${pulseKey}`}
+                      initial={{ opacity: 0.4, scale: 0.97 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.25 }}
+                      className="text-[11px] font-semibold text-[#608460]"
+                    >
+                      {pulseKey > 0
+                        ? currentFeature.interactiveFeedback
+                        : "Tap to preview feature pulse"}
+                    </motion.span>
+                  </AnimatePresence>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Bottom Carousel Controls & Progress Dots */}
+            <div className="flex items-center justify-between pt-6">
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
+                onClick={prevSlide}
+                aria-label="Previous feature"
+                className="rounded-full border border-[#756BAA]/30 bg-white/80 p-2 text-[#243024] transition hover:bg-[#C0AAEA]/20 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </motion.button>
+
+              <div className="flex items-center gap-2">
+                {FEATURES.map((item, idx) => (
+                  <button
+                    key={item.title}
+                    type="button"
+                    onClick={() => goToIndex(idx)}
+                    aria-label={`View ${item.title}`}
+                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                      idx === activeIndex
+                        ? "w-7 bg-[#756BAA]"
+                        : "w-2 bg-[#756BAA]/30 hover:bg-[#756BAA]/55"
+                    }`}
+                  />
+                ))}
               </div>
-            </article>
-          </div>
+
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
+                onClick={nextSlide}
+                aria-label="Next feature"
+                className="rounded-full border border-[#756BAA]/30 bg-white/80 p-2 text-[#243024] transition hover:bg-[#C0AAEA]/20 cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </motion.button>
+            </div>
+          </article>
         </div>
       </section>
     </div>

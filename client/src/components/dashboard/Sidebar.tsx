@@ -1,164 +1,76 @@
-import {
-  Activity,
-  ChevronLeft,
-  ChevronRight,
-  CircleHelp,
-  Gauge,
-  HeartHandshake,
-  LayoutDashboard,
-  PawPrint,
-  Radio,
-  Utensils,
-  X,
-} from "lucide-react";
-import Link from "next/link";
+"use client";
 
-interface SidebarProps {
-  collapsed: boolean;
-  mobileOpen: boolean;
-  onToggleCollapsed: () => void;
-  onToggleMobile: () => void;
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutGrid,
+  Heart,
+  History,
+  AlertCircle,
+  Menu,
+} from "lucide-react";
+
+interface DashboardSidebarProps {
+  collapsed?: boolean;
+  onToggle?: () => void;
 }
 
-const dashboardLinks = [
-  { label: "Overview", href: "#overview", icon: LayoutDashboard },
-  { label: "Sensors", href: "#sensors", icon: Radio },
-  { label: "Controls", href: "#controls", icon: Utensils },
-  { label: "Activity", href: "#activity", icon: Activity },
+const NAV_ITEMS = [
+  { label: "Overview", href: "/dashboard", icon: LayoutGrid },
+  { label: "Recent Pledges", href: "/dashboard/pledges", icon: Heart },
+  { label: "History", href: "/dashboard/history", icon: History },
+  { label: "Report a Problem", href: "/dashboard/report", icon: AlertCircle },
 ];
 
-export default function Sidebar({
-  collapsed,
-  mobileOpen,
-  onToggleCollapsed,
-  onToggleMobile,
-}: SidebarProps) {
+export default function DashboardSidebar({
+  collapsed = false,
+  onToggle,
+}: DashboardSidebarProps) {
+  const pathname = usePathname();
+
   return (
-    <>
-      {mobileOpen && (
+    <aside
+      className={`${
+        collapsed ? "w-16" : "w-56 sm:w-60"
+      } shrink-0 min-h-full bg-gradient-to-b from-[#756BAA]/75 via-[#C0AAEA]/55 to-[#FFFFEA]/85 backdrop-blur-md border-r border-[#756BAA]/15 transition-all duration-200 flex flex-col`}
+    >
+      {/* Hamburger Toggle Row */}
+      <div className="flex items-center justify-end px-4 pt-5 pb-3">
         <button
           type="button"
-          aria-label="Close navigation"
-          onClick={onToggleMobile}
-          className="fixed inset-0 z-30 bg-[#243024]/50 backdrop-blur-sm md:hidden"
-        />
-      )}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#6058a0] bg-[#756BAA] text-[#fff7e9] transition-[width,transform] duration-300 dark:border-[#2d2d5a] dark:bg-[#1a1a2e] md:sticky md:top-0 md:h-screen md:translate-x-0 ${
-          collapsed ? "md:w-[76px]" : "md:w-64"
-        } ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
-      >
-        <div className="flex h-[76px] items-center justify-between border-b border-white/20 px-5">
-          <Link
-            href="/dashboard"
-            className={`flex min-w-0 items-center gap-3 ${collapsed ? "md:justify-center" : ""}`}
-            onClick={() => mobileOpen && onToggleMobile()}
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FFFFEA] text-[#756BAA] shadow-lg shadow-[#243024]/15">
-              <PawPrint className="h-5 w-5" />
-            </span>
-            <span className={collapsed ? "md:hidden" : ""}>
-              <span className="block text-sm font-extrabold tracking-[0.12em] text-white">
-                STRAY SAFE
-              </span>
-              <span className="mt-0.5 block text-[10px] font-medium text-white/70">
-                COMMUNITY CARE
-              </span>
-            </span>
-          </Link>
-          <button
-            type="button"
-            aria-label="Close navigation"
-            onClick={onToggleMobile}
-            className="rounded-lg p-2 text-white/80 hover:bg-white/10 md:hidden"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+          onClick={onToggle}
+          aria-label="Toggle sidebar"
+          className="rounded-lg p-1.5 text-[#FFFFEA] hover:bg-white/15 transition cursor-pointer"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      </div>
 
-        <div className={`px-3 pt-7 ${collapsed ? "md:px-2" : ""}`}>
-          <p
-            className={`mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/60 ${
-              collapsed ? "md:hidden" : ""
-            }`}
-          >
-            Workspace
-          </p>
-          <nav aria-label="Dashboard sections" className="space-y-1">
-            {dashboardLinks.map(({ label, href, icon: Icon }, index) => (
-              <a
-                key={label}
-                href={href}
-                onClick={() => mobileOpen && onToggleMobile()}
-                title={collapsed ? label : undefined}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-                  collapsed ? "md:justify-center md:px-0" : ""
-                } ${
-                  index === 0
-                    ? "bg-[#FFFFEA] text-[#756BAA]"
-                    : "text-white/80 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Icon className="h-[18px] w-[18px] shrink-0" />
-                <span className={collapsed ? "md:hidden" : ""}>{label}</span>
-              </a>
-            ))}
-          </nav>
-        </div>
+      {/* Navigation Links */}
+      <nav className="flex flex-col gap-1.5 px-2.5 pb-6">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            pathname === item.href ||
+            (item.href === "/dashboard/pledges" && pathname?.startsWith("/dashboard/pledges"));
 
-        <div className={`mt-auto space-y-2 px-3 pb-5 ${collapsed ? "md:px-2" : ""}`}>
-          <div
-            className={`rounded-2xl border border-white/20 bg-white/10 p-3 ${
-              collapsed ? "md:hidden" : ""
-            }`}
-          >
-            <div className="flex items-center gap-2 text-xs font-bold text-white">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#a7d6a0]" />
-              Station online
-            </div>
-            <p className="mt-1.5 pl-4 text-[10px] leading-relaxed text-white/70">
-              Sensors are reporting normally
-            </p>
-          </div>
-          <Link
-            href="/contributions"
-            title={collapsed ? "Community support" : undefined}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white ${
-              collapsed ? "md:justify-center md:px-0" : ""
-            }`}
-            onClick={() => mobileOpen && onToggleMobile()}
-          >
-            <HeartHandshake className="h-[18px] w-[18px] shrink-0" />
-            <span className={collapsed ? "md:hidden" : ""}>Community support</span>
-          </Link>
-          <div className="hidden justify-end md:flex">
-            <button
-              type="button"
-              onClick={onToggleCollapsed}
-              aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-              className="rounded-lg p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition ${
+                isActive
+                  ? "bg-white/25 text-[#FFFFEA] shadow-xs"
+                  : "text-[#FFFFEA]/90 hover:bg-white/15 hover:text-[#FFFFEA]"
+              }`}
             >
-              {collapsed ? (
-                <ChevronRight className="h-4 w-4" />
-              ) : (
-                <ChevronLeft className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-          <div className={`flex items-center gap-3 px-3 pt-3 ${collapsed ? "md:justify-center md:px-0" : ""}`}>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white">
-              <CircleHelp className="h-4 w-4" />
-            </span>
-            <span className={collapsed ? "md:hidden" : ""}>
-              <span className="block text-xs font-bold text-white">
-                CvSU Imus
-              </span>
-              <span className="block text-[10px] text-white/65">Station admin</span>
-            </span>
-            <Gauge className={`ml-auto h-4 w-4 text-white/50 ${collapsed ? "md:hidden" : ""}`} />
-          </div>
-        </div>
-      </aside>
-    </>
+              <Icon className="h-4 w-4 shrink-0" />
+              {!collapsed && <span className="truncate">{item.label}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
   );
 }

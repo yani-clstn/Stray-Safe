@@ -1,98 +1,184 @@
+"use client";
+
+import React, { useState } from "react";
 import { Great_Vibes, Syne } from "next/font/google";
 import { MapPin } from "lucide-react";
 
-const headingFont = Syne({ subsets: ["latin"], weight: ["600", "700"] });
-const scriptFont = Great_Vibes({ subsets: ["latin"], weight: "400" });
+const greatVibes = Great_Vibes({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-great-vibes",
+});
+
+const syne = Syne({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-syne",
+});
+
+type LandmarkKey = "station" | "gym" | "ctmo" | "new-bldg" | "old-bldg" | "gates";
 
 export default function LocationPage() {
+  const [selectedLandmark, setSelectedLandmark] = useState<LandmarkKey>("station");
+
   return (
-    <section className="min-h-[calc(100svh-3.75rem)] overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,_#ffb17a_0%,_#ffc6a4_43%,_#fffaf4_100%)] pb-12">
-      <div className="mx-auto w-[90%] max-w-[950px] pt-[clamp(1.5rem,5vh,2.5rem)]">
-        {/* Header Section */}
-        <header className="text-center">
-          <h1
-            className={`${headingFont.className} flex flex-wrap items-baseline justify-center gap-x-2.5 text-[clamp(2rem,4vw,2.6rem)] font-semibold tracking-[-0.035em] text-[#397f63]`}
-          >
-            <span>Where to find us on</span>
-            <span
-              className={`${scriptFont.className} text-[1.35em] font-normal not-italic tracking-normal text-[#e86b0a]`}
-            >
-              Campus?
-            </span>
-          </h1>
-          <p className="mx-auto mt-1 max-w-[500px] text-[13px] leading-[1.35] text-[#563a29]">
-            Meet the furry residents cared for by our automated feeding stations and generous
-            student donors. Every kibble pledge keeps them healthy, fed, and safe.
-          </p>
-        </header>
+    <div
+      className={`${greatVibes.variable} ${syne.variable} min-h-screen flex flex-col bg-[#FFFFEA] text-[#243024]`}
+    >
+      <section className="relative flex-1 overflow-hidden px-4 sm:px-8 py-8 md:py-10">
+        {/* Soft Purple + Ivory + Sage Backdrop */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#C0AAEA]/40 via-[#FFFFEA] to-[#C2D198]/35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-[#C0AAEA]/35 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#C2D198]/40 blur-3xl"
+        />
 
-        {/* Compact Campus Map Container Card */}
-        <div className="relative mt-6 rounded-[28px] border border-[#d48956]/50 bg-[#ffcfae]/40 p-5 shadow-[0_10px_28px_rgba(112,56,16,0.1)] backdrop-blur-sm sm:p-6">
-          {/* Inner Map Layout */}
-          <div className="relative grid min-h-[320px] grid-cols-1 gap-3 rounded-2xl border border-[#e2a378]/40 bg-white/60 p-4 sm:p-5 md:grid-cols-12">
-            {/* Left: New Building */}
-            <div className="flex items-center justify-center rounded-xl border border-stone-200/80 bg-white p-3 shadow-sm md:col-span-2">
-              <span className="[writing-mode:vertical-lr] rotate-180 text-[11px] font-bold tracking-wider text-[#397f63]">
-                New Building
+        <div className="relative z-10 mx-auto w-full max-w-[820px] space-y-6">
+          {/* Header */}
+          <div className="text-center space-y-1.5">
+            <h1 className="font-[family-name:var(--font-syne)] text-2xl sm:text-4xl font-bold tracking-tight text-[#608460]">
+              Where to find us on{" "}
+              <span className="font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA] ml-1">
+                Campus?
               </span>
-            </div>
+            </h1>
+            <p className="mx-auto max-w-lg text-xs leading-relaxed text-[#4F5E4F]">
+              Meet the furry residents cared for by our automated feeding stations and generous
+              student donors. Every kibble pledge keeps them healthy, fed, and safe.
+            </p>
+          </div>
 
-            {/* Center Area: Tall Gymnasium, Thin Top Gate & Bottom Row */}
-            <div className="flex flex-col justify-between gap-3 md:col-span-8">
-              {/* Top Row: items-start keeps the gate thin at the top while the gym expands downward */}
-              <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
-                {/* Maximized Campus Gymnasium (Spans 2 columns and stretches vertically) */}
-                <div className="flex h-36 w-full items-center justify-center rounded-xl border border-stone-200/80 bg-white shadow-sm sm:col-span-2 sm:h-40">
-                  <span
-                    className={`${headingFont.className} text-sm font-bold text-[#397f63] sm:text-base`}
+          {/* Compact Outer Map Card */}
+          <div className="rounded-3xl border border-[#756BAA]/25 bg-gradient-to-br from-[#C0AAEA]/30 via-white/80 to-[#C2D198]/30 p-3 sm:p-4 shadow-sm backdrop-blur-md">
+            <div className="rounded-2xl border border-[#756BAA]/15 bg-[#FFFFEA]/85 p-3 sm:p-4">
+              {/* Responsive Layout: Stacked on mobile, compact 4-column proportion on desktop */}
+              <div className="grid grid-cols-1 lg:grid-cols-[96px_1fr_156px_96px] gap-3 items-stretch">
+                {/* 1. New Building (Left) */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedLandmark("new-bldg")}
+                  className={`min-h-[52px] lg:min-h-[250px] rounded-xl border px-2.5 py-3 flex items-center justify-center transition cursor-pointer ${
+                    selectedLandmark === "new-bldg"
+                      ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
+                      : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
+                  }`}
+                >
+                  <span className="lg:-rotate-90 lg:whitespace-nowrap text-xs font-bold text-[#608460]">
+                    New Building
+                  </span>
+                </button>
+
+                {/* 2. Center Column: Campus Gymnasium on top, Station + CTMO Bldg below */}
+                <div className="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLandmark("gym")}
+                    className={`min-h-[112px] sm:min-h-[144px] rounded-xl border p-4 flex items-center justify-center transition cursor-pointer ${
+                      selectedLandmark === "gym"
+                        ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
+                        : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
+                    }`}
                   >
-                    Campus Gymnasium
-                  </span>
-                </div>
+                    <span className="text-sm sm:text-base font-bold text-[#608460]">
+                      Campus Gymnasium
+                    </span>
+                  </button>
 
-                {/* Thin Top Campus Gate aligned to the top edge */}
-                <div className="flex h-11 items-center justify-center rounded-xl bg-[#397f63] px-3 text-center shadow-sm sm:h-12">
-                  <span className="text-[11px] font-bold tracking-wide text-white">
-                    Campus Gate
-                  </span>
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Stray Safe Station */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLandmark("station")}
+                      className={`min-h-[88px] sm:min-h-[96px] rounded-xl border p-3 text-left flex flex-col justify-between transition cursor-pointer ${
+                        selectedLandmark === "station"
+                          ? "border-[#756BAA] bg-[#C0AAEA]/20 ring-2 ring-[#756BAA]/40"
+                          : "border-[#756BAA]/25 bg-white/95 hover:border-[#756BAA] hover:bg-[#C0AAEA]/10"
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-[#756BAA]">
+                        Stray Safe Station
+                      </span>
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#C0AAEA]/30 text-[#756BAA]">
+                        <MapPin className="h-3.5 w-3.5 text-[#756BAA]" />
+                      </span>
+                    </button>
 
-              {/* Bottom Row: Stray Safe Station, CTMO Bldg, Thin Bottom Gate */}
-              <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-3">
-                {/* Stray Safe Station Box with Animated Pin */}
-                <div className="relative flex h-20 flex-col justify-between overflow-hidden rounded-xl border border-orange-200/80 bg-white p-2.5 shadow-sm">
-                  <span className="text-[10px] font-bold text-[#397f63]">Stray Safe Station</span>
-
-                  <div className="absolute bottom-1.5 left-3 flex flex-col items-center">
-                    <MapPin className="animate-bounce-slow h-6 w-6 text-[#d65e00] drop-shadow-sm" />
-                    <div className="mt-0.5 h-1 w-4 animate-pulse rounded-full bg-stone-300/80" />
+                    {/* CTMO Bldg. */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLandmark("ctmo")}
+                      className={`min-h-[88px] sm:min-h-[96px] rounded-xl border p-3 flex items-center justify-center transition cursor-pointer ${
+                        selectedLandmark === "ctmo"
+                          ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
+                          : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-[#243024]">
+                        CTMO Bldg.
+                      </span>
+                    </button>
                   </div>
                 </div>
 
-                {/* CTMO Bldg */}
-                <div className="flex h-20 items-center justify-center rounded-xl border border-stone-200/80 bg-white p-2.5 text-center shadow-sm">
-                  <span className="text-[11px] font-bold text-[#4c321d]">CTMO Bldg.</span>
-                </div>
-
-                {/* Thin Bottom Campus Gate matching the top gate's height */}
-                <div className="flex h-11 items-center justify-center rounded-xl bg-[#397f63] px-3 text-center shadow-sm sm:h-12">
-                  <span className="text-[11px] font-bold tracking-wide text-white">
+                {/* 3. Campus Gates (Top & Bottom) + Main Walkway */}
+                <div className="flex flex-col justify-between gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLandmark("gates")}
+                    className={`w-full rounded-xl px-3.5 py-3.5 sm:py-4 text-xs font-bold text-[#FFFFEA] shadow-xs transition cursor-pointer ${
+                      selectedLandmark === "gates"
+                        ? "bg-[#756BAA] ring-2 ring-[#C0AAEA]"
+                        : "bg-[#608460] hover:bg-[#527252]"
+                    }`}
+                  >
                     Campus Gate
-                  </span>
-                </div>
-              </div>
-            </div>
+                  </button>
 
-            {/* Right: Old Building */}
-            <div className="flex items-center justify-center rounded-xl border border-stone-200/80 bg-white p-3 shadow-sm md:col-span-2">
-              <span className="[writing-mode:vertical-lr] rotate-180 text-[11px] font-bold tracking-wider text-[#397f63]">
-                Old Building
-              </span>
+                  <div className="flex flex-1 items-center justify-center py-1">
+                    <span className="text-[11px] font-semibold tracking-wide text-[#4F5E4F] uppercase">
+                      Main Walkway
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLandmark("gates")}
+                    className={`w-full rounded-xl px-3.5 py-3.5 sm:py-4 text-xs font-bold text-[#FFFFEA] shadow-xs transition cursor-pointer ${
+                      selectedLandmark === "gates"
+                        ? "bg-[#756BAA] ring-2 ring-[#C0AAEA]"
+                        : "bg-[#608460] hover:bg-[#527252]"
+                    }`}
+                  >
+                    Campus Gate
+                  </button>
+                </div>
+
+                {/* 4. Old Building (Right) */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedLandmark("old-bldg")}
+                  className={`min-h-[52px] lg:min-h-[250px] rounded-xl border px-2.5 py-3 flex items-center justify-center transition cursor-pointer ${
+                    selectedLandmark === "old-bldg"
+                      ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
+                      : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
+                  }`}
+                >
+                  <span className="lg:-rotate-90 lg:whitespace-nowrap text-xs font-bold text-[#608460]">
+                    Old Building
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

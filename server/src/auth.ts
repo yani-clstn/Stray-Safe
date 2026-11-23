@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
 
+
 const SESSION_COOKIE = "stray_safe_session";
 
 export type AdminSession = { email: string };

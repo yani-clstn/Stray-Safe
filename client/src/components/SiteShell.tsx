@@ -38,7 +38,9 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   const isAdminRoute = pathname.startsWith("/admin");
-  const isKnownPublicRoute = PUBLIC_ROUTES.has(pathname);
+  const isDashboardRoute =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isKnownPublicRoute = PUBLIC_ROUTES.has(pathname) || isDashboardRoute;
   const hideNavbar = forceHideChrome || isAdminRoute || !isKnownPublicRoute;
 
   return (

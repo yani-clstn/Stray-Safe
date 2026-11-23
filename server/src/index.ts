@@ -3,6 +3,7 @@ import path from "node:path";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 import { Pool } from "pg";
 import { z } from "zod";
 import { getSession, isAllowedEmail, requireAdmin, setSession } from "./auth.js";
@@ -51,20 +52,20 @@ function stationApiKey(req: Request): string | null {
 
 const requireStation = (req: Request, res: Response, next: NextFunction) => {
   void (async () => {
-  const key = stationApiKey(req);
-  const id = stationIdSchema.safeParse(req.params.id);
-  if (!key || !id.success) {
-    res.status(401).json({ error: "Station API key required" });
-    return;
-  }
-  const hash = crypto.createHash("sha256").update(key).digest("hex");
-  const result = await pool.query("SELECT id FROM stations WHERE id = $1 AND api_key_hash = $2", [id.data, hash]);
-  if (!result.rowCount) {
-    res.status(401).json({ error: "Invalid station API key" });
-    return;
-  }
-  res.locals.stationId = id.data;
-  next();
+    const key = stationApiKey(req);
+    const id = stationIdSchema.safeParse(req.params.id);
+    if (!key || !id.success) {
+      res.status(401).json({ error: "Station API key required" });
+      return;
+    }
+    const hash = crypto.createHash("sha256").update(key).digest("hex");
+    const result = await pool.query("SELECT id FROM stations WHERE id = $1 AND api_key_hash = $2", [id.data, hash]);
+    if (!result.rowCount) {
+      res.status(401).json({ error: "Invalid station API key" });
+      return;
+    }
+    res.locals.stationId = id.data;
+    next();
   })().catch(next);
 };
 
@@ -118,10 +119,28 @@ async function createAlertIfNeeded(
   );
 }
 
-app.get("/api/auth/session", (req, res) => {
+app.get("/api/auth/session", asyncRoute(async (req, res) => {
   const session = getSession(req);
-  res.json(session ? { user: session, isAdmin: isAllowedEmail(session.email) } : { user: null, isAdmin: false });
-});
+  if (!session) {
+    res.json({ user: null, isAdmin: false });
+    return;
+  }
+
+  const result = await pool.query<{ name: string; is_active: boolean }>(
+    "SELECT name, is_active FROM admins WHERE email = $1 LIMIT 1",
+    [session.email],
+  );
+  const admin = result.rows[0];
+  const isAdmin = Boolean(admin?.is_active) || isAllowedEmail(session.email);
+
+  res.json({
+    user: {
+      ...session,
+      name: admin?.name ?? session.email.split("@")[0],
+    },
+    isAdmin,
+  });
+}));
 
 // Local smoke-test login. Production deployments must use the configured Google Better Auth handler.
 app.post("/api/auth/dev-login", (req, res) => {
@@ -142,6 +161,59 @@ app.post("/api/auth/dev-login", (req, res) => {
   setSession(res, email);
   res.json({ ok: true });
 });
+
+app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
+  const parsed = z
+    .object({
+      email: z.string().email(),
+      password: z.string().min(1),
+    })
+    .safeParse(req.body);
+
+  if (!parsed.success) {
+    res.status(400).json({ message: "Please provide a valid email and password." });
+    return;
+  }
+
+  const email = parsed.data.email.trim().toLowerCase();
+  const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "cvsu.edu.ph").toLowerCase();
+
+  if (!email.endsWith(`@${allowedDomain}`)) {
+    res.status(403).json({ message: `Please use your authorized @${allowedDomain} coordinator email.` });
+    return;
+  }
+
+  const result = await pool.query<{
+    id: number;
+    name: string;
+    email: string;
+    password_hash: string;
+    is_active: boolean;
+  }>(
+    "SELECT id, name, email, password_hash, is_active FROM admins WHERE email = $1 LIMIT 1",
+    [email],
+  );
+
+  const admin = result.rows[0];
+  if (!admin || !admin.is_active) {
+    res.status(401).json({ message: "Invalid coordinator credentials." });
+    return;
+  }
+
+  const passwordMatches = await bcrypt.compare(parsed.data.password, admin.password_hash);
+  if (!passwordMatches) {
+    res.status(401).json({ message: "Invalid coordinator credentials." });
+    return;
+  }
+
+  setSession(res, admin.email);
+  await audit(admin.email, "admin.login", null, { adminId: admin.id });
+
+  res.json({
+    ok: true,
+    admin: { id: admin.id, name: admin.name, email: admin.email },
+  });
+}));
 
 app.post("/api/readings", asyncRoute(async (req, res) => {
   const parsed = readingSchema.safeParse(req.body);
@@ -461,5 +533,14 @@ if (process.env.NODE_ENV !== "production") {
   const port = process.env.PORT ?? 3000;
   app.listen(port, () => console.log(`Server running locally on port ${port}`));
 }
+
+app.post("/api/admin/auth/logout", (_req, res) => {
+  res.clearCookie("stray_safe_session", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+  });
+  res.json({ ok: true });
+});
 
 export default app;

@@ -1,85 +1,317 @@
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Syne } from "next/font/google";
+"use client";
 
-const syne = Syne({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
+import React, { useRef, useState } from "react";
+import Link from "next/link";
+import { Great_Vibes, Syne } from "next/font/google";
+import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
+import {
+  ArrowRight,
+  Heart,
+  Sun,
+  Radio,
+  Users,
+  Sparkles,
+  PawPrint,
+} from "lucide-react";
+
+const greatVibes = Great_Vibes({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-great-vibes",
+});
+
+const syne = Syne({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-syne",
+});
+
+type PILLAR_ID = "solar" | "telemetry" | "community";
+
+interface CarePillar {
+  id: PILLAR_ID;
+  title: string;
+  tag: string;
+  detail: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}
+
+const CARE_PILLARS: CarePillar[] = [
+  {
+    id: "solar",
+    title: "Solar-Powered Continuity",
+    tag: "Off-Grid Ready",
+    detail:
+      "Designed to run on solar energy so campus feeding and monitoring stay steady without draining campus outlets.",
+    Icon: Sun,
+  },
+  {
+    id: "telemetry",
+    title: "Real-Time Station Telemetry",
+    tag: "ESP32 & Sensors",
+    detail:
+      "Tracks food hopper stock, water bowl levels, and station conditions so volunteers know when a refill is needed.",
+    Icon: Radio,
+  },
+  {
+    id: "community",
+    title: "Open Student Transparency",
+    tag: "Shared Responsibility",
+    detail:
+      "Students and campus organizations can pledge food or water, see drop-off updates, and care for strays together.",
+    Icon: Users,
+  },
+];
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 export default function AboutPage() {
-  return (
-    <div className="relative isolate">
-      <section className="relative isolate flex min-h-[calc(100svh-4.5rem)] items-center overflow-hidden">
-        <Image
-          src="/images/volunteer-with-stray.jpg"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-[center_90%] saturate-[0.45] grayscale-[0.35]"
-        />
-        <div aria-hidden="true" className="landing-hero-overlay absolute inset-0" />
+  const [focusView, setFocusView] = useState<"both" | "challenge" | "solution">(
+    "both"
+  );
+  const [bridgeBalance, setBridgeBalance] = useState<number>(55);
+  const [selectedPillar, setSelectedPillar] = useState<PILLAR_ID>("solar");
+  const [careSparks, setCareSparks] = useState<number>(0);
 
-        {/* Centered Layout Container */}
-        <div className="relative mx-auto flex w-[88%] max-w-[1020px] flex-col items-center justify-center py-8 text-center md:py-10">
-          {/* Centered Heading */}
-          <div className="mb-8">
-            <h1
-              className={`${syne.className} text-[clamp(2rem,3.8vw,3.4rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#243024]`}
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: pageRef,
+    offset: ["start start", "end end"],
+  });
+
+  const bgCloudY = useTransform(scrollYProgress, [0, 1], [0, 90]);
+  const bgWaveY = useTransform(scrollYProgress, [0, 1], [0, -65]);
+
+  const activePillar =
+    CARE_PILLARS.find((p) => p.id === selectedPillar) ?? CARE_PILLARS[0];
+
+  // Dynamic SVG wave bend based on bridgeBalance (0..100)
+  const curveMidY = 135 - ((bridgeBalance - 50) / 50) * 58;
+
+  return (
+    <div
+      ref={pageRef}
+      className={`${greatVibes.variable} ${syne.variable} relative min-h-screen bg-[#FFFFEA] text-[#243024] overflow-x-clip`}
+    >
+      {/* Animated Background Canvas */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+      >
+        <motion.div
+          animate={{
+            background:
+              bridgeBalance < 40
+                ? "radial-gradient(circle at 18% 22%, rgba(192,170,234,0.34), transparent 55%), radial-gradient(circle at 82% 72%, rgba(117,107,170,0.18), transparent 55%)"
+                : bridgeBalance > 65
+                  ? "radial-gradient(circle at 80% 24%, rgba(194,209,152,0.45), transparent 55%), radial-gradient(circle at 22% 75%, rgba(96,132,96,0.18), transparent 55%)"
+                  : "radial-gradient(circle at 20% 25%, rgba(192,170,234,0.32), transparent 52%), radial-gradient(circle at 82% 68%, rgba(194,209,152,0.38), transparent 55%)",
+          }}
+          transition={{ duration: 0.7 }}
+          className="absolute inset-0"
+        />
+
+        {/* Drifting Lavender Cloud */}
+        <motion.div
+          style={{ y: bgCloudY }}
+          animate={{
+            x: [0, 24, -14, 0],
+            scale: [1, 1.06, 0.97, 1],
+          }}
+          transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-[#C0AAEA]/30 blur-3xl"
+        />
+
+        {/* Drifting Sage Cloud */}
+        <motion.div
+          style={{ y: bgWaveY }}
+          animate={{
+            x: [0, -22, 16, 0],
+            scale: [1.04, 0.96, 1.05, 1.04],
+          }}
+          transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute bottom-10 -right-24 h-[26rem] w-[26rem] rounded-full bg-[#C2D198]/35 blur-3xl"
+        />
+
+        {/* Morphing Bridge Ribbon Across Background */}
+        <svg
+          viewBox="0 0 1440 260"
+          preserveAspectRatio="none"
+          className="absolute top-44 inset-x-0 w-full h-56 opacity-45"
+        >
+          <motion.path
+            animate={{
+              d: `M 0 155 Q 720 ${curveMidY} 1440 110`,
+            }}
+            transition={{ type: "spring", stiffness: 120, damping: 20 }}
+            fill="none"
+            stroke="#756BAA"
+            strokeWidth="2"
+            strokeDasharray="7 7"
+          />
+          <motion.path
+            animate={{
+              d: `M 0 185 Q 720 ${curveMidY + 34} 1440 140`,
+            }}
+            transition={{ type: "spring", stiffness: 110, damping: 22 }}
+            fill="none"
+            stroke="#608460"
+            strokeWidth="1.75"
+            strokeOpacity="0.55"
+          />
+        </svg>
+      </div>
+
+      {/* Foreground Content */}
+      <div className="relative z-10 mx-auto max-w-6xl px-6 sm:px-10 py-12 sm:py-16 space-y-12">
+        {/* Header & Interactive Lens Switcher */}
+        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: EASE }}
+              className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#756BAA]"
             >
-              Our Care, <span className="text-[#756BAA]">Our Mission</span>
-            </h1>
+              About Stray Safe &middot; CvSU - Imus Campus
+            </motion.p>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
+              className="font-[family-name:var(--font-syne)] text-3xl sm:text-5xl font-extrabold tracking-tight text-[#243024]"
+            >
+              Our Care,{" "}
+              <span className="font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl font-normal text-[#756BAA]">
+                Our Mission
+              </span>
+            </motion.h1>
           </div>
 
-          {/* Side-by-Side Cards */}
-          <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
-            {/* Card 1: The Challenge */}
-            <article className="flex flex-col justify-start rounded-[28px] border border-[rgba(117,107,170,0.2)] bg-[rgba(255,255,234,0.7)] px-7 py-6 text-[#243024] backdrop-blur-[1px] sm:px-9 sm:py-7">
-              <h2 className="text-center text-lg font-bold uppercase tracking-wide text-[#243024]">
-                THE CHALLENGE
-              </h2>
-              <p className="mt-4 text-justify text-[14px] leading-[1.45] sm:text-[15px]">
-                Stray animals on university campuses face constant uncertainty,
-                often struggling to find dependable food sources, clean water,
-                and regular care. Managing campus strays humanely is a collective
-                challenge that requires sustainable, daily attention rather than
-                sporadic efforts.
-              </p>
-            </article>
+          {/* Interactive Focus Filter + Care Spark Button */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.16, ease: EASE }}
+            className="flex flex-wrap items-center gap-2.5"
+          >
+            <div className="inline-flex rounded-full bg-white/85 backdrop-blur-md border border-[#756BAA]/20 p-1">
+              {(
+                [
+                  { id: "both", label: "Full Story" },
+                  { id: "challenge", label: "Challenge" },
+                  { id: "solution", label: "Solution" },
+                ] as const
+              ).map((tab) => {
+                const isActive = focusView === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFocusView(tab.id)}
+                    className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      isActive ? "text-[#FFFFEA]" : "text-[#4F5E4F] hover:text-[#243024]"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="aboutFocusPill"
+                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                        className="absolute inset-0 rounded-full bg-[#756BAA]"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* Card 2: Our Solution */}
-            <article className="flex flex-col justify-start rounded-[28px] border border-[rgba(117,107,170,0.2)] bg-[rgba(255,255,234,0.7)] px-7 py-6 text-[#243024] backdrop-blur-[1px] sm:px-9 sm:py-7">
-              <h2 className="text-center text-lg font-bold uppercase tracking-wide text-[#243024]">
-                OUR SOLUTION
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.92 }}
+              onClick={() => setCareSparks((s) => s + 1)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#608460] hover:bg-[#527252] text-[#FFFFEA] px-3.5 py-2 text-xs font-bold shadow-2xs cursor-pointer"
+            >
+              <Heart className="h-3.5 w-3.5 fill-current" />
+              <span>Send Care ({careSparks})</span>
+            </motion.button>
+          </motion.div>
+        </header>
+
+        {/* Main Two-Column Story: THE CHALLENGE & OUR SOLUTION */}
+        <div
+          className={`grid grid-cols-1 ${
+            focusView === "both" ? "lg:grid-cols-2" : "max-w-3xl mx-auto"
+          } gap-6 sm:gap-8`}
+        >
+          {(focusView === "both" || focusView === "challenge") && (
+            <motion.article
+              layout
+              initial={{ opacity: 0, y: 20 }}
+              animate={{
+                opacity: bridgeBalance > 75 && focusView === "both" ? 0.72 : 1,
+                y: 0,
+                scale: bridgeBalance < 38 ? 1.015 : 1,
+              }}
+              transition={{ duration: 0.45, ease: EASE }}
+              whileHover={{ y: -4 }}
+              className="rounded-[2rem] border border-[#756BAA]/20 bg-white/90 backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4"
+            >
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#C0AAEA]/30 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#756BAA]">
+                <PawPrint className="h-3.5 w-3.5" />
+                <span>The Challenge</span>
+              </div>
+
+              <h2 className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-bold text-[#243024]">
+                Uncertainty Between Meals &amp; Care
               </h2>
-              <p className="mt-4 text-justify text-[14px] leading-[1.45] sm:text-[15px]">
+
+              <p className="text-xs sm:text-sm leading-relaxed text-[#4F5E4F]">
+                Stray animals on university campuses face constant uncertainty, often
+                struggling to find dependable food sources, clean water, and regular
+                care. Managing campus strays humanely is a collective challenge that
+                requires sustainable, daily attention rather than sporadic efforts.
+              </p>
+            </motion.article>
+          )}
+
+          {(focusView === "both" || focusView === "solution") && (
+            <motion.article
+              layout
+              initial={{ opacity: 0, y: 20 }}
+              animate={{
+                opacity: bridgeBalance < 25 && focusView === "both" ? 0.72 : 1,
+                y: 0,
+                scale: bridgeBalance > 62 ? 1.015 : 1,
+              }}
+              transition={{ duration: 0.45, ease: EASE }}
+              whileHover={{ y: -4 }}
+              className="rounded-[2rem] border border-[#608460]/30 bg-white/92 backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4"
+            >
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#C2D198]/45 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#608460]">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Our Solution</span>
+              </div>
+
+              <h2 className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-bold text-[#243024]">
+                Smart Telemetry &amp; Community Pledges
+              </h2>
+
+              <p className="text-xs sm:text-sm leading-relaxed text-[#4F5E4F]">
                 StraySafe bridges the gap through smart campus animal welfare. By
                 deploying automated, solar-powered IoT telemetry stations at key
-                campus locations, we ensure consistent, scheduled feeding cycles
-                and real-time water monitoring. Combined with our open community
-                transparency platform, students and organizations can track
-                restocks, pledge food donations, and unite to keep our campus
-                strays safe, fed, and healthy.
+                campus locations, we ensure consistent, scheduled feeding cycles and
+                real-time water monitoring. Combined with our open community
+                transparency platform, students and organizations can track restocks,
+                pledge food donations, and unite to keep our campus strays safe,
+                fed, and healthy.
               </p>
-            </article>
-          </div>
-
-          {/* Centered CTA Buttons */}
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-6">
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#756BAA] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#6058a0]"
-            >
-              View Dashboard <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/donate"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#608460] px-[22px] text-sm font-bold text-white transition-colors hover:bg-[#527252]"
-            >
-              Pledge a Food <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+            </motion.article>
+          )}
         </div>
-      </section>
+      </div>
     </div>
   );
 }

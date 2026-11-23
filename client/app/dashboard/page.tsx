@@ -111,7 +111,7 @@ export default function PublicDashboardOverviewPage() {
     <div className="space-y-6">
       {/* Greeting Header */}
       <div>
-        <h1 className="font-syne text-3xl md:text-4xl font-bold text-[#1e6b43] tracking-tight">
+        <h1 className="font-syne text-3xl md:text-4xl font-bold text-[#608460] tracking-tight">
           Hello There,{" "}
           <span className="font-great-vibes text-4xl md:text-5xl font-normal text-ss-grape">
             Bayaning Kabsuhenyo!

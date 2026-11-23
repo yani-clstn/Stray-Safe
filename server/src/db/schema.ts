@@ -60,6 +60,15 @@ export const deviceCommands = pgTable("device_commands", {
   error: text("error"),
 });
 
+export const admins = pgTable("admins", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const adminAuditLog = pgTable("admin_audit_log", {
   id: serial("id").primaryKey(),
   adminEmail: text("admin_email").notNull(),

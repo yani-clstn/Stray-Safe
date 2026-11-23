@@ -28,18 +28,18 @@ export default function PublicDashboardLayout({
 
   return (
     <div className="min-h-screen flex bg-stray-canvas text-[#243024]">
-      {/* Left Dusty Grape Sidebar */}
+      {/* Left Lavender-to-Ivory Gradient Sidebar */}
       <aside
         className={`${
           collapsed ? "w-20" : "w-64"
-        } shrink-0 bg-[#756BAA] text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
+        } shrink-0 bg-gradient-to-b from-[#756BAA]/85 via-[#C0AAEA]/65 to-[#FFFFEA]/95 backdrop-blur-md border-r border-[#756BAA]/15 text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
       >
         <div className={`flex ${collapsed ? "justify-center" : "justify-end"} p-5 mb-2`}>
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label="Toggle sidebar"
-            className="p-1.5 rounded-lg hover:bg-white/15 transition"
+            className="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer"
           >
             <Menu className="w-6 h-6 text-[#FFFFEA]" />
           </button>
@@ -61,8 +61,8 @@ export default function PublicDashboardLayout({
                   collapsed ? "justify-center px-0" : "gap-3.5 px-6"
                 } py-3.5 text-sm font-bold transition ${
                   isActive
-                    ? "bg-gradient-to-r from-[#C0AAEA]/35 to-transparent text-[#FFFFEA]"
-                    : "text-[#FFFFEA]/85 hover:bg-white/10 hover:text-[#FFFFEA]"
+                    ? "bg-white/25 text-[#FFFFEA] shadow-2xs"
+                    : "text-[#FFFFEA]/90 hover:bg-white/15 hover:text-[#FFFFEA]"
                 }`}
               >
                 {isActive && (
@@ -82,4 +82,4 @@ export default function PublicDashboardLayout({
       </main>
     </div>
   );
-}
+}   
