@@ -11,6 +11,28 @@ import {
 } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const STORAGE_KEY = "straysafe_admin_prefs";
+const PROFILE_UPDATED_EVENT = "straysafe:profile-updated";
+
+function formatGreetingName(rawName: string): string {
+  const clean = rawName.trim();
+  if (!clean) return "";
+  const parts = clean.split(/\s+/);
+  // Keep dual first names (e.g., "Althea Nicole" from "Althea Nicole Kabigting")
+  return parts.length >= 3 ? `${parts[0]} ${parts[1]}` : clean;
+}
+
+function getStoredFirstName(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { fullName?: string };
+    return formatGreetingName(parsed?.fullName ?? "");
+  } catch {
+    return "";
+  }
+}
 
 interface StationOverview {
   id: string;
@@ -48,6 +70,25 @@ export default function AdminOverviewPage() {
   const [trend, setTrend] = useState<TrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Sync greeting name immediately when updated in Settings or another tab
+  useEffect(() => {
+    const applyStoredName = () => {
+      const savedName = getStoredFirstName();
+      if (savedName) {
+        setAdminFirstName(savedName);
+      }
+    };
+
+    applyStoredName();
+    window.addEventListener(PROFILE_UPDATED_EVENT, applyStoredName);
+    window.addEventListener("storage", applyStoredName);
+
+    return () => {
+      window.removeEventListener(PROFILE_UPDATED_EVENT, applyStoredName);
+      window.removeEventListener("storage", applyStoredName);
+    };
+  }, []);
+
   useEffect(() => {
     async function loadDashboard() {
       try {
@@ -57,15 +98,15 @@ export default function AdminOverviewPage() {
           fetch(`${API_BASE}/api/admin/alerts?resolved=false`, { credentials: "include" }),
         ]);
 
-        if (sessionRes.ok) {
-        const sessionData = await sessionRes.json();
-        const fullName: string = (sessionData?.user?.name ?? "").trim();
-        if (fullName) {
-            const parts = fullName.split(/\s+/);
-            // Keep dual first names (e.g., "Althea Nicole" from "Althea Nicole Kabigting")
-            const firstName = parts.length >= 3 ? `${parts[0]} ${parts[1]}` : parts[0];
-            setAdminFirstName(firstName);
-        }
+        const savedName = getStoredFirstName();
+        if (savedName) {
+          setAdminFirstName(savedName);
+        } else if (sessionRes.ok) {
+          const sessionData = await sessionRes.json();
+          const fullName: string = (sessionData?.user?.name ?? "").trim();
+          if (fullName) {
+            setAdminFirstName(formatGreetingName(fullName));
+          }
         }
 
         if (overviewRes.ok) {

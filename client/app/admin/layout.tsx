@@ -12,9 +12,11 @@ import {
   HeartHandshake,
   BellRing,
   CalendarClock,
+  Settings,
 } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const STORAGE_KEY = "straysafe_admin_prefs";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "/admin/overview", icon: LayoutDashboard },
@@ -22,6 +24,7 @@ const NAV_ITEMS = [
   { label: "Pledges", href: "/admin/pledges", icon: HeartHandshake },
   { label: "Reports & Alerts", href: "/admin/reports", icon: BellRing },
   { label: "Schedules", href: "/admin/schedules", icon: CalendarClock },
+  { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -29,9 +32,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [adminName, setAdminName] = useState("Coordinator");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
+    const applySavedPrefs = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed?.fullName) setAdminName(parsed.fullName);
+        setAvatarUrl(typeof parsed?.avatarDataUrl === "string" ? parsed.avatarDataUrl : null);
+      } catch {
+        // Ignore malformed storage
+      }
+    };
+
     let active = true;
     fetch(`${API_BASE}/api/auth/session`, { credentials: "include" })
       .then((res) => res.json())
@@ -41,16 +57,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           router.replace("/admin-login");
           return;
         }
-        const displayName = (data.user.name || data.user.email.split("@")[0]) as string;
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        const displayName = (saved.fullName || data.user.name || data.user.email.split("@")[0]) as string;
         setAdminName(displayName);
+        if (typeof saved.avatarDataUrl === "string") {
+          setAvatarUrl(saved.avatarDataUrl);
+        }
         setCheckingAuth(false);
       })
       .catch(() => {
         if (active) router.replace("/admin-login");
       });
 
+    window.addEventListener("straysafe:profile-updated", applySavedPrefs);
+    window.addEventListener("storage", applySavedPrefs);
+
     return () => {
       active = false;
+      window.removeEventListener("straysafe:profile-updated", applySavedPrefs);
+      window.removeEventListener("storage", applySavedPrefs);
     };
   }, [router]);
 
@@ -72,13 +97,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen flex bg-stray-canvas text-[#243024]">
-      {/* Left Dusty Grape Sidebar */}
       <aside
         className={`${
           collapsed ? "w-20" : "w-64"
         } shrink-0 bg-[#756BAA] text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
       >
-        {/* Hamburger Toggle */}
         <div className={`flex ${collapsed ? "justify-center" : "justify-end"} p-5`}>
           <button
             type="button"
@@ -90,13 +113,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </button>
         </div>
 
-        {/* Profile Block */}
         <div
           className={`px-5 pb-7 flex items-center ${
             collapsed ? "justify-center" : "gap-3"
           }`}
         >
-          <UserCircle2 className="w-10 h-10 shrink-0 stroke-[1.75] text-[#C2D198]" />
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={adminName}
+              className="w-10 h-10 shrink-0 rounded-full object-cover border-2 border-[#C2D198]"
+            />
+          ) : (
+            <UserCircle2 className="w-10 h-10 shrink-0 stroke-[1.75] text-[#C2D198]" />
+          )}
           {!collapsed && (
             <div className="leading-tight overflow-hidden">
               <p className="font-bold text-sm truncate text-[#FFFFEA]">{adminName}</p>
@@ -105,7 +135,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           )}
         </div>
 
-        {/* Navigation Links + Sign Out right below Schedules */}
         <nav className="flex flex-col gap-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -146,7 +175,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
       </aside>
 
-      {/* Main Content Area */}
       <main className="flex-1 min-w-0 p-6 md:p-8 max-w-6xl w-full mx-auto">
         {children}
       </main>

@@ -1,0 +1,391 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { Great_Vibes, Syne } from "next/font/google";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Info,
+  Search,
+  ShieldAlert,
+  Sliders,
+} from "lucide-react";
+
+const greatVibes = Great_Vibes({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-great-vibes",
+});
+
+const syne = Syne({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-syne",
+});
+
+type Severity = "critical" | "warning" | "info";
+type AlertState = "open" | "acknowledged" | "resolved";
+
+interface StationAlertItem {
+  id: string;
+  timestamp: string;
+  severity: Severity;
+  status: AlertState;
+  title: string;
+  stationNode: string;
+  detail: string;
+}
+
+const INITIAL_ALERTS: StationAlertItem[] = [
+  {
+    id: "ALT-204",
+    timestamp: "12:18 PM",
+    severity: "warning",
+    status: "open",
+    title: "Water reservoir below 45% refill threshold",
+    stationNode: "STN-CVSU-01 · Water Float Sensor",
+    detail: "Bowl hydration dropped to 42% after midday heat. Auto-refill queued or manual pump available.",
+  },
+  {
+    id: "ALT-203",
+    timestamp: "10:05 AM",
+    severity: "info",
+    status: "acknowledged",
+    title: "Morning kibble portion dispensed cleanly",
+    stationNode: "STN-CVSU-01 · Servo Auger",
+    detail: "100g scheduled portion delivered with normal motor current and zero jam.",
+  },
+  {
+    id: "ALT-202",
+    timestamp: "08:40 AM",
+    severity: "critical",
+    status: "open",
+    title: "Solar charge dip under overcast sky",
+    stationNode: "STN-CVSU-01 · Solar Charge Controller",
+    detail: "Panel input dipped to 11.4V during cloud cover; battery reserve remains stable at 84%.",
+  },
+  {
+    id: "ALT-201",
+    timestamp: "Yesterday · 06:10 PM",
+    severity: "info",
+    status: "resolved",
+    title: "PIR motion sensor heartbeat restored",
+    stationNode: "STN-CVSU-01 · IR/PIR Node",
+    detail: "Brief packet delay cleared automatically; live visitor detections resuming normally.",
+  },
+];
+
+export default function AdminReportsPage() {
+  const [alerts, setAlerts] = useState<StationAlertItem[]>(INITIAL_ALERTS);
+  const [severityFilter, setSeverityFilter] = useState<"all" | Severity>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | AlertState>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  const stats = useMemo(() => {
+    const openCount = alerts.filter((a) => a.status === "open").length;
+    const criticalCount = alerts.filter(
+      (a) => a.severity === "critical" && a.status !== "resolved"
+    ).length;
+    const resolvedCount = alerts.filter((a) => a.status === "resolved").length;
+    return {
+      total: alerts.length,
+      openCount,
+      criticalCount,
+      resolvedCount,
+    };
+  }, [alerts]);
+
+  const filteredAlerts = useMemo(() => {
+    return alerts.filter((item) => {
+      const matchesSev =
+        severityFilter === "all" ? true : item.severity === severityFilter;
+      const matchesStatus =
+        statusFilter === "all" ? true : item.status === statusFilter;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesQuery =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.stationNode.toLowerCase().includes(q) ||
+        item.detail.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q);
+      return matchesSev && matchesStatus && matchesQuery;
+    });
+  }, [alerts, severityFilter, statusFilter, searchQuery]);
+
+  const updateAlertStatus = (id: string, nextStatus: AlertState) => {
+    setAlerts((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item))
+    );
+  };
+
+  const handleExportCsv = () => {
+    const headers = ["ID", "Timestamp", "Severity", "Status", "Title", "Node", "Detail"];
+    const rows = filteredAlerts.map((a) =>
+      [a.id, a.timestamp, a.severity, a.status, a.title, a.stationNode, a.detail]
+        .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
+        .join(",")
+    );
+    const csvContent = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "stray-safe-alerts-report.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    setExportNotice(`Exported ${filteredAlerts.length} alert record(s) to CSV.`);
+    window.setTimeout(() => setExportNotice(null), 3500);
+  };
+
+  return (
+    <div
+      className={`${greatVibes.variable} ${syne.variable} min-w-0 flex-1 px-5 sm:px-8 py-6 sm:py-8 space-y-6 text-[#243024]`}
+    >
+      {/* Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#608460]">
+            Hi there,{" "}
+            <span className="font-[family-name:var(--font-great-vibes)] text-3xl sm:text-4xl font-normal text-[#756BAA]">
+              Althea!
+            </span>
+          </h1>
+          <p className="text-xs sm:text-sm text-[#4F5E4F] mt-0.5">
+            Monitor station alerts, triage sensor notices, and export incident reports.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#608460] hover:bg-[#527252] px-4 py-2 text-xs font-bold text-[#FFFFEA] shadow-2xs transition cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </button>
+
+          <Link
+            href="/admin/telemetry"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#756BAA]/25 bg-white/85 hover:bg-[#C0AAEA]/15 px-3.5 py-2 text-xs font-bold text-[#756BAA] transition"
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            <span>Telemetry Controls</span>
+          </Link>
+        </div>
+      </header>
+
+      {exportNotice && (
+        <div className="rounded-2xl border border-[#608460]/30 bg-[#C2D198]/35 px-4 py-2.5 text-xs font-bold text-[#243024]">
+          {exportNotice}
+        </div>
+      )}
+
+      {/* KPI Summary Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/88 p-4 shadow-2xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
+            Total Logs
+          </p>
+          <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#243024]">
+            {stats.total}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/88 p-4 shadow-2xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#756BAA]">
+            Open Alerts
+          </p>
+          <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#756BAA]">
+            {stats.openCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/88 p-4 shadow-2xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#756BAA]">
+            Active Critical
+          </p>
+          <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#243024]">
+            {stats.criticalCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#608460]/20 bg-white/88 p-4 shadow-2xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#608460]">
+            Resolved
+          </p>
+          <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#608460]">
+            {stats.resolvedCount}
+          </p>
+        </div>
+      </section>
+
+      {/* Alert Feed & Filters */}
+      <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 p-5 sm:p-6 shadow-2xs space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Severity & State Filters */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: "All Severity" },
+                { id: "critical", label: "Critical" },
+                { id: "warning", label: "Warning" },
+                { id: "info", label: "Info" },
+              ] as const
+            ).map((tab) => {
+              const active = severityFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSeverityFilter(tab.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    active
+                      ? "bg-[#756BAA] text-[#FFFFEA]"
+                      : "bg-[#FFFFEA] text-[#243024] border border-[#756BAA]/20 hover:bg-[#C0AAEA]/15"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+
+            <span className="mx-1 text-[#756BAA]/30">|</span>
+
+            {(
+              [
+                { id: "all", label: "Any Status" },
+                { id: "open", label: "Open" },
+                { id: "acknowledged", label: "Acknowledged" },
+                { id: "resolved", label: "Resolved" },
+              ] as const
+            ).map((st) => {
+              const active = statusFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStatusFilter(st.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    active
+                      ? "bg-[#608460] text-[#FFFFEA]"
+                      : "bg-[#FFFFEA] text-[#4F5E4F] border border-[#608460]/20 hover:bg-[#C2D198]/25"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search Input */}
+          <div className="relative w-full lg:w-64">
+            <Search className="h-3.5 w-3.5 text-[#4F5E4F] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search alert, sensor, ID..."
+              className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] pl-8 pr-3 py-1.5 text-xs text-[#243024] placeholder:text-[#4F5E4F]/60 focus:outline-none focus:border-[#756BAA]"
+            />
+          </div>
+        </div>
+
+        {/* Alert Rows */}
+        <div className="divide-y divide-[#756BAA]/12">
+          {filteredAlerts.length === 0 ? (
+            <p className="py-8 text-center text-xs text-[#4F5E4F]">
+              No reports or alerts match your current filters.
+            </p>
+          ) : (
+            filteredAlerts.map((alert) => {
+              const SevIcon =
+                alert.severity === "critical"
+                  ? ShieldAlert
+                  : alert.severity === "warning"
+                    ? AlertTriangle
+                    : Info;
+
+              return (
+                <article
+                  key={alert.id}
+                  className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        alert.severity === "critical"
+                          ? "bg-[#756BAA] text-[#FFFFEA]"
+                          : alert.severity === "warning"
+                            ? "bg-[#C0AAEA]/35 text-[#756BAA]"
+                            : "bg-[#C2D198]/45 text-[#608460]"
+                      }`}
+                    >
+                      <SevIcon className="h-4 w-4" />
+                    </div>
+
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold text-[#756BAA]">
+                          {alert.id}
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold text-[#243024]">
+                          {alert.title}
+                        </span>
+                        <span className="text-[11px] text-[#4F5E4F]">
+                          · {alert.timestamp}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] font-semibold text-[#608460]">
+                        {alert.stationNode}
+                      </p>
+                      <p className="text-xs leading-relaxed text-[#4F5E4F]">
+                        {alert.detail}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${
+                        alert.status === "resolved"
+                          ? "bg-[#C2D198]/50 text-[#243024]"
+                          : alert.status === "acknowledged"
+                            ? "bg-[#C0AAEA]/30 text-[#756BAA]"
+                            : "bg-[#608460]/18 text-[#608460]"
+                      }`}
+                    >
+                      {alert.status}
+                    </span>
+
+                    {alert.status === "open" && (
+                      <button
+                        type="button"
+                        onClick={() => updateAlertStatus(alert.id, "acknowledged")}
+                        className="rounded-xl border border-[#756BAA]/30 bg-[#FFFFEA] hover:bg-[#C0AAEA]/20 px-3 py-1.5 text-xs font-bold text-[#756BAA] transition cursor-pointer"
+                      >
+                        Acknowledge
+                      </button>
+                    )}
+
+                    {alert.status !== "resolved" && (
+                      <button
+                        type="button"
+                        onClick={() => updateAlertStatus(alert.id, "resolved")}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#608460] hover:bg-[#527252] px-3 py-1.5 text-xs font-bold text-[#FFFFEA] transition cursor-pointer"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Resolve</span>
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      </section>
+    </div>
+  );    
+}
