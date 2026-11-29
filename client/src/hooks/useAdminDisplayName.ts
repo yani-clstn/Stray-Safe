@@ -7,7 +7,7 @@ import {
   getSavedAdminProfile,
 } from "@/lib/adminProfile";
 
-export function useAdminDisplayName(initialName = "Coordinator") {
+export function useAdminDisplayName(initialName = "Administrator") {
   const [displayName, setDisplayName] = useState<string>(initialName);
 
   useEffect(() => {

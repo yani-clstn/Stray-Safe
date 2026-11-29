@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
   AlertTriangle,
+  Archive,
+  ArchiveRestore,
   CheckCircle2,
   Download,
   Info,
@@ -12,6 +14,14 @@ import {
   ShieldAlert,
   Sliders,
 } from "lucide-react";
+import {
+  type AlertState,
+  type Severity,
+  type StationAlertItem,
+  loadAlerts,
+  REPORTS_UPDATED_EVENT,
+  saveAlerts,
+} from "@/lib/reportsStore";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -25,106 +35,133 @@ const syne = Syne({
   variable: "--font-syne",
 });
 
-type Severity = "critical" | "warning" | "info";
-type AlertState = "open" | "acknowledged" | "resolved";
-
-interface StationAlertItem {
-  id: string;
-  timestamp: string;
-  severity: Severity;
-  status: AlertState;
-  title: string;
-  stationNode: string;
-  detail: string;
-}
-
-const INITIAL_ALERTS: StationAlertItem[] = [
-  {
-    id: "ALT-204",
-    timestamp: "12:18 PM",
-    severity: "warning",
-    status: "open",
-    title: "Water reservoir below 45% refill threshold",
-    stationNode: "STN-CVSU-01 · Water Float Sensor",
-    detail: "Bowl hydration dropped to 42% after midday heat. Auto-refill queued or manual pump available.",
-  },
-  {
-    id: "ALT-203",
-    timestamp: "10:05 AM",
-    severity: "info",
-    status: "acknowledged",
-    title: "Morning kibble portion dispensed cleanly",
-    stationNode: "STN-CVSU-01 · Servo Auger",
-    detail: "100g scheduled portion delivered with normal motor current and zero jam.",
-  },
-  {
-    id: "ALT-202",
-    timestamp: "08:40 AM",
-    severity: "critical",
-    status: "open",
-    title: "Solar charge dip under overcast sky",
-    stationNode: "STN-CVSU-01 · Solar Charge Controller",
-    detail: "Panel input dipped to 11.4V during cloud cover; battery reserve remains stable at 84%.",
-  },
-  {
-    id: "ALT-201",
-    timestamp: "Yesterday · 06:10 PM",
-    severity: "info",
-    status: "resolved",
-    title: "PIR motion sensor heartbeat restored",
-    stationNode: "STN-CVSU-01 · IR/PIR Node",
-    detail: "Brief packet delay cleared automatically; live visitor detections resuming normally.",
-  },
-];
+type StatusTab = "all" | AlertState | "archived";
 
 export default function AdminReportsPage() {
-  const [alerts, setAlerts] = useState<StationAlertItem[]>(INITIAL_ALERTS);
+  const [alerts, setAlerts] = useState<StationAlertItem[]>(() => loadAlerts());
   const [severityFilter, setSeverityFilter] = useState<"all" | Severity>("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | AlertState>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    const syncFromStore = () => {
+      setAlerts(loadAlerts());
+    };
+
+    syncFromStore();
+    window.addEventListener(REPORTS_UPDATED_EVENT, syncFromStore);
+    window.addEventListener("storage", syncFromStore);
+
+    return () => {
+      window.removeEventListener(REPORTS_UPDATED_EVENT, syncFromStore);
+      window.removeEventListener("storage", syncFromStore);
+    };
+  }, []);
+
   const stats = useMemo(() => {
-    const openCount = alerts.filter((a) => a.status === "open").length;
-    const criticalCount = alerts.filter(
+    const activeItems = alerts.filter((a) => !a.archived);
+    const openCount = activeItems.filter((a) => a.status === "open").length;
+    const criticalCount = activeItems.filter(
       (a) => a.severity === "critical" && a.status !== "resolved"
     ).length;
-    const resolvedCount = alerts.filter((a) => a.status === "resolved").length;
+    const resolvedCount = activeItems.filter(
+      (a) => a.status === "resolved"
+    ).length;
     return {
-      total: alerts.length,
+      total: activeItems.length,
       openCount,
       criticalCount,
       resolvedCount,
     };
   }, [alerts]);
 
+  const archivedCount = useMemo(
+    () => alerts.filter((a) => Boolean(a.archived)).length,
+    [alerts]
+  );
+
   const filteredAlerts = useMemo(() => {
     return alerts.filter((item) => {
+      const isArchived = Boolean(item.archived);
+
+      if (statusFilter === "archived") {
+        if (!isArchived) return false;
+      } else {
+        if (isArchived) return false;
+        if (statusFilter !== "all" && item.status !== statusFilter) {
+          return false;
+        }
+      }
+
       const matchesSev =
         severityFilter === "all" ? true : item.severity === severityFilter;
-      const matchesStatus =
-        statusFilter === "all" ? true : item.status === statusFilter;
+      if (!matchesSev) return false;
+
       const q = searchQuery.trim().toLowerCase();
-      const matchesQuery =
-        !q ||
+      if (!q) return true;
+
+      return (
         item.title.toLowerCase().includes(q) ||
         item.stationNode.toLowerCase().includes(q) ||
         item.detail.toLowerCase().includes(q) ||
-        item.id.toLowerCase().includes(q);
-      return matchesSev && matchesStatus && matchesQuery;
+        item.id.toLowerCase().includes(q)
+      );
     });
   }, [alerts, severityFilter, statusFilter, searchQuery]);
 
   const updateAlertStatus = (id: string, nextStatus: AlertState) => {
-    setAlerts((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item))
-    );
+    setAlerts((prev) => {
+      const updated = prev.map((item) =>
+        item.id === id ? { ...item, status: nextStatus } : item
+      );
+      saveAlerts(updated);
+      return updated;
+    });
+  };
+
+  const updateAlertSeverity = (id: string, nextSeverity: Severity) => {
+    setAlerts((prev) => {
+      const updated = prev.map((item) =>
+        item.id === id ? { ...item, severity: nextSeverity } : item
+      );
+      saveAlerts(updated);
+      return updated;
+    });
+  };
+
+  const toggleArchiveAlert = (id: string, archived: boolean) => {
+    setAlerts((prev) => {
+      const updated = prev.map((item) =>
+        item.id === id ? { ...item, archived } : item
+      );
+      saveAlerts(updated);
+      return updated;
+    });
   };
 
   const handleExportCsv = () => {
-    const headers = ["ID", "Timestamp", "Severity", "Status", "Title", "Node", "Detail"];
+    const headers = [
+      "ID",
+      "Timestamp",
+      "Severity",
+      "Status",
+      "Archived",
+      "Title",
+      "Node",
+      "Detail",
+    ];
     const rows = filteredAlerts.map((a) =>
-      [a.id, a.timestamp, a.severity, a.status, a.title, a.stationNode, a.detail]
+      [
+        a.id,
+        a.timestamp,
+        a.severity,
+        a.status,
+        a.archived ? "yes" : "no",
+        a.title,
+        a.stationNode,
+        a.detail,
+      ]
         .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
         .join(",")
     );
@@ -154,7 +191,8 @@ export default function AdminReportsPage() {
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-[#4F5E4F] mt-0.5">
-            Monitor station alerts, triage sensor notices, and export incident reports.
+            Monitor station alerts, triage sensor notices, and export incident
+            reports.
           </p>
         </div>
 
@@ -258,6 +296,7 @@ export default function AdminReportsPage() {
                 { id: "open", label: "Open" },
                 { id: "acknowledged", label: "Acknowledged" },
                 { id: "resolved", label: "Resolved" },
+                { id: "archived", label: `Archived (${archivedCount})` },
               ] as const
             ).map((st) => {
               const active = statusFilter === st.id;
@@ -295,7 +334,9 @@ export default function AdminReportsPage() {
         <div className="divide-y divide-[#756BAA]/12">
           {filteredAlerts.length === 0 ? (
             <p className="py-8 text-center text-xs text-[#4F5E4F]">
-              No reports or alerts match your current filters.
+              {statusFilter === "archived"
+                ? "No archived reports or alerts yet."
+                : "No reports or alerts match your current filters."}
             </p>
           ) : (
             filteredAlerts.map((alert) => {
@@ -347,29 +388,53 @@ export default function AdminReportsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <label className="sr-only" htmlFor={`severity-${alert.id}`}>
+                      Severity for {alert.id}
+                    </label>
+                    <select
+                      id={`severity-${alert.id}`}
+                      value={alert.severity}
+                      onChange={(e) =>
+                        updateAlertSeverity(
+                          alert.id,
+                          e.target.value as Severity
+                        )
+                      }
+                      aria-label={`Severity for ${alert.id}`}
+                      className="rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA] px-2.5 py-1.5 text-[11px] font-bold text-[#243024] focus:outline-none focus:border-[#756BAA] cursor-pointer"
+                    >
+                      <option value="critical">Critical</option>
+                      <option value="warning">Warning</option>
+                      <option value="info">Info</option>
+                    </select>
+
                     <span
                       className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${
-                        alert.status === "resolved"
-                          ? "bg-[#C2D198]/50 text-[#243024]"
-                          : alert.status === "acknowledged"
-                            ? "bg-[#C0AAEA]/30 text-[#756BAA]"
-                            : "bg-[#608460]/18 text-[#608460]"
+                        alert.archived
+                          ? "bg-[#756BAA]/15 text-[#756BAA]"
+                          : alert.status === "resolved"
+                            ? "bg-[#C2D198]/50 text-[#243024]"
+                            : alert.status === "acknowledged"
+                              ? "bg-[#C0AAEA]/30 text-[#756BAA]"
+                              : "bg-[#608460]/18 text-[#608460]"
                       }`}
                     >
-                      {alert.status}
+                      {alert.archived ? "Archived" : alert.status}
                     </span>
 
-                    {alert.status === "open" && (
+                    {!alert.archived && alert.status === "open" && (
                       <button
                         type="button"
-                        onClick={() => updateAlertStatus(alert.id, "acknowledged")}
+                        onClick={() =>
+                          updateAlertStatus(alert.id, "acknowledged")
+                        }
                         className="rounded-xl border border-[#756BAA]/30 bg-[#FFFFEA] hover:bg-[#C0AAEA]/20 px-3 py-1.5 text-xs font-bold text-[#756BAA] transition cursor-pointer"
                       >
                         Acknowledge
                       </button>
                     )}
 
-                    {alert.status !== "resolved" && (
+                    {!alert.archived && alert.status !== "resolved" && (
                       <button
                         type="button"
                         onClick={() => updateAlertStatus(alert.id, "resolved")}
@@ -377,6 +442,26 @@ export default function AdminReportsPage() {
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>Resolve</span>
+                      </button>
+                    )}
+
+                    {alert.archived ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleArchiveAlert(alert.id, false)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#756BAA]/30 bg-[#FFFFEA] hover:bg-[#C0AAEA]/20 px-3 py-1.5 text-xs font-bold text-[#756BAA] transition cursor-pointer"
+                      >
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                        <span>Restore</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggleArchiveAlert(alert.id, true)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#756BAA]/25 bg-white hover:bg-[#C0AAEA]/15 px-3 py-1.5 text-xs font-bold text-[#4F5E4F] hover:text-[#243024] transition cursor-pointer"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        <span>Archive</span>
                       </button>
                     )}
                   </div>
@@ -387,5 +472,5 @@ export default function AdminReportsPage() {
         </div>
       </section>
     </div>
-  );    
+  );
 }

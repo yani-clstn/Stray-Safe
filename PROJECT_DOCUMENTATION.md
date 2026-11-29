@@ -35,7 +35,7 @@ stray-safe/
 │   │   ├── contributions/      # Public restock timeline with verified logs
 │   │   ├── developers/page.tsx # CvSU student development team spotlight
 │   │   ├── location/page.tsx   # Interactive campus grounds map & station pin
-│   │   ├── admin-login/        # Authorized coordinator email sign-in
+│   │   ├── admin-login/        # Authorized administrator email sign-in
 │   │   ├── admin/overview/     # Caretaker console (mutations, overrides, schedules)
 │   │   ├── layout.tsx          # Root client layout (fonts, providers, metadata)
 │   │   └── template.tsx        # Route transition animation wrapper
@@ -156,7 +156,7 @@ The frontend is built on **Next.js 16 (App Router)** with React 19, server rende
 | `/contributions` | Public | Public restock audit timeline: date filtering, donor names, verified restock weights, and SHA-256 commit verification badges. |
 | `/developers` | Public | Spotlight cards for the 4 student developers behind hardware, firmware, backend, and UI/UX. |
 | `/location` | Public | Stylized campus map pinpointing CvSU Imus Gate 2 station location with interactive zoom controls. |
-| `/admin-login` | Restricted | Authorized coordinator login form enforcing `@cvsu.edu.ph` email domains. |
+| `/admin-login` | Restricted | Authorized administrator login form enforcing `@cvsu.edu.ph` email domains. |
 | `/admin/overview` | Admin Only | Caretaker console: station switcher, food/water telemetry charts, instant dispense trigger, threshold configuration, feeding schedule editor, and audit logs. |
 
 ### 4.2 Data Fetching & Polling Strategy
@@ -223,7 +223,7 @@ Admin security is managed through signed, encrypted session cookies and strict d
 1. **Domain Validation:** Only emails ending in `@cvsu.edu.ph` (configurable via `ALLOWED_EMAIL_DOMAIN`) are admitted.
 2. **Administrator Allowlist:** The normalized lowercase email must exist within the comma-separated `ADMIN_EMAILS` environment variable.
 3. **Session Cookie Signing:**
-   - Session data: `{ "email": "coordinator@cvsu.edu.ph", "emailVerified": true }` encoded as base64url.
+   - Session data: `{ "email": "administrator@cvsu.edu.ph", "emailVerified": true }` encoded as base64url.
    - Signature: HMAC-SHA256 signature generated with `BETTER_AUTH_SECRET`.
    - Security: Verified using `crypto.timingSafeEqual` to eliminate timing attack vectors.
    - Cookie Attributes: `HttpOnly`, `Path=/`, `Max-Age=28800` (8 hours), `SameSite=Lax` (or `None; Secure` in production).
@@ -378,7 +378,7 @@ CLIENT_ORIGIN=http://localhost:3001
 DATABASE_URL=postgresql://user:password@ep-sample-pooler.us-east-2.aws.neon.tech/stray_safe?sslmode=require
 BETTER_AUTH_SECRET=development-only-secret-change-in-production-min-32-chars
 ALLOWED_EMAIL_DOMAIN=cvsu.edu.ph
-ADMIN_EMAILS=admin@cvsu.edu.ph,coordinator@cvsu.edu.ph
+ADMIN_EMAILS=admin@cvsu.edu.ph,administrator@cvsu.edu.ph
 MAX_MANUAL_PORTION_GRAMS=300
 ```
 

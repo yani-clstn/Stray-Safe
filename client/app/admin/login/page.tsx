@@ -92,7 +92,7 @@ export default function StraySafeAdminLoginPage() {
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail.endsWith("@cvsu.edu.ph")) {
-      setErrorMsg("Please use your authorized @cvsu.edu.ph coordinator email.");
+      setErrorMsg("Please use your authorized @cvsu.edu.ph administrator email.");
       return;
     }
 
@@ -113,7 +113,7 @@ export default function StraySafeAdminLoginPage() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setErrorMsg(data.message || "Invalid coordinator credentials.");
+        setErrorMsg(data.message || "Invalid administrator credentials.");
         setIsSubmitting(false);
         return;
       }

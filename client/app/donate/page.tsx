@@ -513,7 +513,7 @@ export default function DonatePage() {
                     Data Protection &amp; Sharing:
                   </strong>{" "}
                   Your personal details will not be sold or shared with unauthorized third parties.
-                  Only authorized project/station coordinators will use them to manage drop-offs and
+                  Only authorized project/station administrators will use them to manage drop-offs and
                   pledge tracking.
                 </li>
                 <li>

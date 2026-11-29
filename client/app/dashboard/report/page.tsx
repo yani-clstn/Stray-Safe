@@ -11,6 +11,10 @@ import {
   Wrench,
   Sparkles,
 } from "lucide-react";
+import {
+  type IssueCategory,
+  submitStudentReport,
+} from "@/lib/reportsStore";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -23,12 +27,6 @@ const syne = Syne({
   weight: ["600", "700", "800"],
   variable: "--font-syne",
 });
-
-type IssueCategory =
-  | "Empty / Jammed Feeder"
-  | "Water Bowl / Pump Issue"
-  | "Power / Solar / Sensor Alert"
-  | "Stray Animal Care / Safety";
 
 const ISSUE_CATEGORIES: {
   label: IssueCategory;
@@ -71,13 +69,21 @@ export default function StudentReportProblemPage() {
     setErrorMsg(null);
 
     if (!description.trim()) {
-      setErrorMsg("Please share a brief description of what you noticed at the station.");
+      setErrorMsg(
+        "Please share a brief description of what you noticed at the station."
+      );
       return;
     }
 
-    // Generate a clean local ticket reference until connected to your backend API
-    const ticketId = `SS-${Math.floor(1000 + Math.random() * 9000)}`;
-    setSubmittedRef(ticketId);
+    const created = submitStudentReport({
+      reporterName,
+      contactInfo,
+      category,
+      areaDetail,
+      description,
+    });
+
+    setSubmittedRef(created.id);
   };
 
   const handleReset = () => {
@@ -98,7 +104,8 @@ export default function StudentReportProblemPage() {
           </span>
         </h1>
         <p className="text-xs sm:text-sm text-[#4F5E4F]">
-          Spotted an issue at the campus feeding station or a stray needing help? Let the team know.
+          Spotted an issue at the campus feeding station or a stray needing help?
+          Let the team know.
         </p>
       </div>
 
@@ -117,9 +124,10 @@ export default function StudentReportProblemPage() {
                 Thank you for looking out for our campus strays!
               </h2>
               <p className="text-xs sm:text-sm text-[#4F5E4F]">
-                Your <strong className="text-[#243024]">{category}</strong> report for{" "}
-                <strong className="text-[#243024]">{areaDetail}</strong> has been recorded locally
-                for review.
+                Your <strong className="text-[#243024]">{category}</strong>{" "}
+                report for{" "}
+                <strong className="text-[#243024]">{areaDetail}</strong> has been
+                sent to the Admin Reports &amp; Alerts queue.
               </p>
             </div>
           </div>
@@ -188,7 +196,8 @@ export default function StudentReportProblemPage() {
                 htmlFor="reporterName"
                 className="block text-xs font-bold text-[#243024]"
               >
-                Your Name <span className="font-normal text-[#4F5E4F]">(Optional)</span>
+                Your Name{" "}
+                <span className="font-normal text-[#4F5E4F]">(Optional)</span>
               </label>
               <input
                 id="reporterName"
@@ -205,7 +214,8 @@ export default function StudentReportProblemPage() {
                 htmlFor="contactInfo"
                 className="block text-xs font-bold text-[#243024]"
               >
-                Social / Contact <span className="font-normal text-[#4F5E4F]">(Optional)</span>
+                Social / Contact{" "}
+                <span className="font-normal text-[#4F5E4F]">(Optional)</span>
               </label>
               <input
                 id="contactInfo"

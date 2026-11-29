@@ -14,10 +14,13 @@ import {
   ShieldCheck,
   Trash2,
   UserCircle2,
+  UserPlus,
+  Users,
 } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 const STORAGE_KEY = "straysafe_admin_prefs";
+const ADMIN_ACCOUNTS_STORAGE_KEY = "straysafe_admin_accounts_v2";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -30,6 +33,16 @@ const syne = Syne({
   weight: ["600", "700", "800"],
   variable: "--font-syne",
 });
+
+type AdminRole = "ADMIN" | "SUPER_ADMIN";
+
+interface AdminAccountRecord {
+  id: string;
+  email: string;
+  displayName?: string;
+  role: AdminRole;
+  isCurrentUser?: boolean;
+}
 
 interface AdminAccountProfile {
   fullName: string;
@@ -53,6 +66,43 @@ const DEFAULT_ACCOUNT: AdminAccountProfile = {
   avatarDataUrl: null,
 };
 
+const DEFAULT_ADMIN_ACCOUNTS: AdminAccountRecord[] = [
+  {
+    id: "adm-1",
+    email: "altheanicole.kabigting@cvsu.edu.ph",
+    displayName: "Althea Nicole Kabigting",
+    role: "ADMIN",
+    isCurrentUser: true,
+  },
+  {
+    id: "adm-2",
+    email: "angelroselyn.cabanal@cvsu.edu.ph",
+    displayName: "Angel Roselyn Cabañal",
+    role: "ADMIN",
+  },
+  {
+    id: "adm-3",
+    email: "carljericho.ordonez@cvsu.edu.ph",
+    displayName: "Carl Jericho Ordoñez",
+    role: "ADMIN",
+  },
+  {
+    id: "adm-4",
+    email: "gladwyn.magno@cvsu.edu.ph",
+    displayName: "Gladwyn Magno",
+    role: "ADMIN",
+  },
+];
+
+function getInitialsFromAccount(account: AdminAccountRecord): string {
+  const source = (account.displayName || account.email || "A").trim();
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
 export default function AdminSettingsPage() {
   const [account, setAccount] = useState<AdminAccountProfile>(DEFAULT_ACCOUNT);
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -63,6 +113,12 @@ export default function AdminSettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPasswords, setShowPasswords] = useState(false);
   const [updatingPassword, setUpdatingPassword] = useState(false);
+
+  const [adminAccounts, setAdminAccounts] = useState<AdminAccountRecord[]>(
+    DEFAULT_ADMIN_ACCOUNTS
+  );
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [newAdminRole, setNewAdminRole] = useState<AdminRole>("ADMIN");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -81,12 +137,45 @@ export default function AdminSettingsPage() {
     window.dispatchEvent(new Event("straysafe:profile-updated"));
   };
 
+  const persistAdminAccounts = (next: AdminAccountRecord[]) => {
+    setAdminAccounts(next);
+    try {
+      window.localStorage.setItem(
+        ADMIN_ACCOUNTS_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
   useEffect(() => {
     let active = true;
     const savedPrefs =
       typeof window !== "undefined"
         ? JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}")
         : {};
+
+    if (typeof window !== "undefined") {
+      try {
+        const rawAccounts = window.localStorage.getItem(
+          ADMIN_ACCOUNTS_STORAGE_KEY
+        );
+        if (rawAccounts) {
+          const parsedAccounts = JSON.parse(rawAccounts);
+          if (Array.isArray(parsedAccounts) && parsedAccounts.length > 0) {
+            setAdminAccounts(parsedAccounts);
+          }
+        } else {
+          window.localStorage.setItem(
+            ADMIN_ACCOUNTS_STORAGE_KEY,
+            JSON.stringify(DEFAULT_ADMIN_ACCOUNTS)
+          );
+        }
+      } catch {
+        // Keep defaults on parse error
+      }
+    }
 
     fetch(`${API_BASE}/api/auth/session`, { credentials: "include" })
       .then((res) => res.json())
@@ -99,7 +188,9 @@ export default function AdminSettingsPage() {
           fullName:
             savedPrefs.fullName ||
             sessionUser?.name ||
-            (sessionUser?.email ? sessionUser.email.split("@")[0] : prev.fullName),
+            (sessionUser?.email
+              ? sessionUser.email.split("@")[0]
+              : prev.fullName),
           email: sessionUser?.email || savedPrefs.email || prev.email,
           avatarDataUrl:
             typeof savedPrefs.avatarDataUrl === "string"
@@ -132,7 +223,10 @@ export default function AdminSettingsPage() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      showNotice("error", "Please select a valid image file (PNG, JPG, or WEBP).");
+      showNotice(
+        "error",
+        "Please select a valid image file (PNG, JPG, or WEBP)."
+      );
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
@@ -162,7 +256,10 @@ export default function AdminSettingsPage() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!account.fullName.trim() || !account.email.trim()) {
-      showNotice("error", "Please provide both your full name and email address.");
+      showNotice(
+        "error",
+        "Please provide both your full name and email address."
+      );
       return;
     }
 
@@ -226,10 +323,72 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const handleAddAdminAccount = (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalizedEmail = newAdminEmail.trim().toLowerCase();
+
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
+      showNotice("error", "Please enter a valid administrator email address.");
+      return;
+    }
+
+    const exists = adminAccounts.some(
+      (item) => item.email.toLowerCase() === normalizedEmail
+    );
+    if (exists) {
+      showNotice("error", "That email is already in the admin accounts list.");
+      return;
+    }
+
+    const displayName = normalizedEmail
+      .split("@")[0]
+      .replace(/[._-]+/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const created: AdminAccountRecord = {
+      id: `adm-${Date.now()}`,
+      email: normalizedEmail,
+      displayName,
+      role: newAdminRole,
+      isCurrentUser: account.email
+        ? normalizedEmail === account.email.trim().toLowerCase()
+        : false,
+    };
+
+    persistAdminAccounts([...adminAccounts, created]);
+    setNewAdminEmail("");
+    showNotice(
+      "success",
+      `Added ${normalizedEmail} (${newAdminRole.replace("_", " ")}).`
+    );
+  };
+
+  const handleRemoveAdminAccount = (id: string) => {
+    const target = adminAccounts.find((item) => item.id === id);
+    if (!target) return;
+
+    const isSelf =
+      target.isCurrentUser ||
+      (account.email &&
+        target.email.toLowerCase() === account.email.trim().toLowerCase());
+
+    if (isSelf) {
+      showNotice(
+        "error",
+        "You cannot remove your own active administrator account."
+      );
+      return;
+    }
+
+    const next = adminAccounts.filter((item) => item.id !== id);
+    persistAdminAccounts(next);
+    showNotice("success", `Removed ${target.email} from admin accounts.`);
+  };
+
   if (loadingProfile) {
     return (
       <div className="px-5 sm:px-8 py-10 text-xs font-semibold text-[#4F5E4F]">
-        Loading coordinator account...
+        Loading administrator account...
       </div>
     );
   }
@@ -247,13 +406,14 @@ export default function AdminSettingsPage() {
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-[#4F5E4F] mt-0.5">
-            Manage your coordinator profile, login credentials, and admin account preferences.
+            Manage your administrator profile, login credentials, and admin account
+            preferences.
           </p>
         </div>
 
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C0AAEA]/30 px-3.5 py-1.5 text-xs font-bold text-[#756BAA] w-fit">
           <ShieldCheck className="h-3.5 w-3.5" />
-          <span>Verified Coordinator</span>
+          <span>Verified administrator</span>
         </span>
       </header>
 
@@ -282,7 +442,7 @@ export default function AdminSettingsPage() {
                 {account.avatarDataUrl ? (
                   <img
                     src={account.avatarDataUrl}
-                    alt={account.fullName || "Coordinator"}
+                    alt={account.fullName || "administrator"}
                     className="h-14 w-14 shrink-0 rounded-2xl object-cover border-2 border-[#756BAA]/30 shadow-2xs"
                   />
                 ) : (
@@ -293,7 +453,7 @@ export default function AdminSettingsPage() {
 
                 <div className="min-w-0">
                   <h2 className="font-[family-name:var(--font-syne)] text-base font-bold text-[#243024] truncate">
-                    {account.fullName || "Coordinator"}
+                    {account.fullName || "administrator"}
                   </h2>
                   <p className="text-xs font-semibold text-[#756BAA]">
                     {account.roleTitle}
@@ -446,7 +606,8 @@ export default function AdminSettingsPage() {
                     New Sign-In Security Alerts
                   </p>
                   <p className="text-[11px] text-[#4F5E4F]">
-                    Alert you when your coordinator account signs in from a new device
+                    Alert you when your administrator account signs in from a new
+                    device
                   </p>
                 </div>
                 <input
@@ -470,7 +631,9 @@ export default function AdminSettingsPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#608460] hover:bg-[#527252] disabled:opacity-60 px-5 py-2.5 text-xs font-bold text-[#FFFFEA] shadow-2xs transition cursor-pointer"
               >
                 <Save className="h-3.5 w-3.5" />
-                <span>{savingProfile ? "Saving..." : "Save Account Profile"}</span>
+                <span>
+                  {savingProfile ? "Saving..." : "Save Account Profile"}
+                </span>
               </button>
             </div>
           </form>
@@ -491,7 +654,7 @@ export default function AdminSettingsPage() {
                     Password &amp; Security
                   </h2>
                   <p className="text-[11px] text-[#4F5E4F]">
-                    Update your coordinator login password
+                    Update your administrator login password
                   </p>
                 </div>
               </div>
@@ -564,12 +727,12 @@ export default function AdminSettingsPage() {
 
           <section className="rounded-3xl border border-[#608460]/20 bg-white/88 p-5 shadow-2xs space-y-2.5">
             <h3 className="font-[family-name:var(--font-syne)] text-xs font-bold uppercase tracking-wider text-[#608460]">
-              Active Coordinator Session
+              Active administrator Session
             </h3>
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#4F5E4F]">Signed In As</span>
               <span className="font-bold text-[#243024] truncate max-w-[180px]">
-                {account.email || "Coordinator"}
+                {account.email || "administrator"}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
@@ -581,6 +744,132 @@ export default function AdminSettingsPage() {
           </section>
         </div>
       </div>
+
+      {/* Admin Accounts Management Section */}
+      <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 p-5 sm:p-6 shadow-2xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#756BAA]/12 pb-4">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] text-[#756BAA]">
+              <Users className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="font-[family-name:var(--font-syne)] text-base font-bold text-[#243024]">
+                Admin accounts
+              </h2>
+              <p className="text-xs text-[#4F5E4F]">
+                Who can sign into the Stray Safe admin panel
+              </p>
+            </div>
+          </div>
+
+          <span className="self-start sm:self-auto rounded-full bg-[#C0AAEA]/25 px-3 py-1 text-[11px] font-bold text-[#756BAA]">
+            {adminAccounts.length}{" "}
+            {adminAccounts.length === 1 ? "account" : "accounts"}
+          </span>
+        </div>
+
+        <form
+          onSubmit={handleAddAdminAccount}
+          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+        >
+          <input
+            type="email"
+            value={newAdminEmail}
+            onChange={(e) => setNewAdminEmail(e.target.value)}
+            placeholder="administrator@cvsu.edu.ph"
+            className="flex-1 rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3.5 py-2 text-xs text-[#243024] placeholder:text-[#4F5E4F]/60 focus:outline-none focus:border-[#756BAA]"
+          />
+
+          <select
+            value={newAdminRole}
+            onChange={(e) => setNewAdminRole(e.target.value as AdminRole)}
+            aria-label="Admin role"
+            className="rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs font-bold text-[#243024] focus:outline-none focus:border-[#756BAA] cursor-pointer"
+          >
+            <option value="ADMIN">ADMIN</option>
+            <option value="SUPER_ADMIN">SUPER ADMIN</option>
+          </select>
+
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#756BAA] hover:bg-[#625896] px-4 py-2 text-xs font-bold text-[#FFFFEA] shadow-2xs transition cursor-pointer shrink-0"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>Add Admin</span>
+          </button>
+        </form>
+
+        <div className="overflow-x-auto">
+          <div className="min-w-[520px] divide-y divide-[#756BAA]/12">
+            <div className="grid grid-cols-12 items-center pb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
+              <span className="col-span-7">Account</span>
+              <span className="col-span-3">Role</span>
+              <span className="col-span-2 text-right">Action</span>
+            </div>
+
+            {adminAccounts.map((item) => {
+              const isSelf =
+                item.isCurrentUser ||
+                (account.email &&
+                  item.email.toLowerCase() ===
+                    account.email.trim().toLowerCase());
+
+              return (
+                <div
+                  key={item.id}
+                  className="grid grid-cols-12 items-center py-3.5 gap-3"
+                >
+                  <div className="col-span-7 flex items-center gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#756BAA] text-xs font-bold text-[#FFFFEA]">
+                      {getInitialsFromAccount(item)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        {item.displayName && (
+                          <p className="text-xs sm:text-sm font-bold text-[#243024] truncate">
+                            {item.displayName}
+                          </p>
+                        )}
+                        {isSelf && (
+                          <span className="rounded-md bg-[#C2D198]/55 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#243024]">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#4F5E4F] truncate">
+                        {item.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="col-span-3">
+                    <span
+                      className={`inline-block rounded-md px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider ${
+                        item.role === "SUPER_ADMIN"
+                          ? "bg-[#C2D198]/55 text-[#243024]"
+                          : "bg-[#C0AAEA]/30 text-[#756BAA]"
+                      }`}
+                    >
+                      {item.role === "SUPER_ADMIN" ? "SUPER ADMIN" : "ADMIN"}
+                    </span>
+                  </div>
+
+                  <div className="col-span-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAdminAccount(item.id)}
+                      disabled={Boolean(isSelf)}
+                      className="rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA] hover:bg-[#C0AAEA]/20 disabled:opacity-40 disabled:pointer-events-none px-3 py-1.5 text-xs font-bold text-[#4F5E4F] hover:text-[#243024] transition cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
