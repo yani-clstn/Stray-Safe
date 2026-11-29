@@ -31,5 +31,5 @@ export function getGreetingName(fullName?: string, fallbackEmail?: string): stri
   if (fallbackEmail && fallbackEmail.includes("@")) {
     return fallbackEmail.split("@")[0];
   }
-  return "Coordinator";
+  return "Administrator";
 }

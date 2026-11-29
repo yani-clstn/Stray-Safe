@@ -14,6 +14,11 @@ import {
   CalendarClock,
   Settings,
 } from "lucide-react";
+import {
+  getGateRemainingMs,
+  hasUnlockedAdminGate,
+  setAdminGateUnlocked,
+} from "@/lib/adminGate";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 const STORAGE_KEY = "straysafe_admin_prefs";
@@ -31,34 +36,65 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [adminName, setAdminName] = useState("Coordinator");
+  const [adminName, setAdminName] = useState("Administrator");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
+  const isGatePage = pathname === "/admin";
+  const isLoginPage = pathname === "/admin/login";
+  const isStandaloneAdminPage = isGatePage || isLoginPage;
+
   useEffect(() => {
+    if (isGatePage) {
+      setCheckingAuth(false);
+      return;
+    }
+
+    if (isLoginPage) {
+      if (!hasUnlockedAdminGate()) {
+        router.replace("/admin?expired=1");
+        return;
+      }
+      setCheckingAuth(false);
+
+      const remainingMs = getGateRemainingMs();
+      const timeoutId = window.setTimeout(() => {
+        setAdminGateUnlocked(false);
+        router.replace("/admin?expired=1");
+      }, remainingMs);
+
+      return () => window.clearTimeout(timeoutId);
+    }
+
     const applySavedPrefs = () => {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (parsed?.fullName) setAdminName(parsed.fullName);
-        setAvatarUrl(typeof parsed?.avatarDataUrl === "string" ? parsed.avatarDataUrl : null);
+        setAvatarUrl(
+          typeof parsed?.avatarDataUrl === "string" ? parsed.avatarDataUrl : null
+        );
       } catch {
         // Ignore malformed storage
       }
     };
 
     let active = true;
+    setCheckingAuth(true);
+
     fetch(`${API_BASE}/api/auth/session`, { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
         if (!data?.isAdmin || !data?.user?.email) {
-          router.replace("/admin-login");
+          router.replace("/admin");
           return;
         }
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        const displayName = (saved.fullName || data.user.name || data.user.email.split("@")[0]) as string;
+        const displayName = (saved.fullName ||
+          data.user.name ||
+          data.user.email.split("@")[0]) as string;
         setAdminName(displayName);
         if (typeof saved.avatarDataUrl === "string") {
           setAvatarUrl(saved.avatarDataUrl);
@@ -66,7 +102,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         setCheckingAuth(false);
       })
       .catch(() => {
-        if (active) router.replace("/admin-login");
+        if (active) router.replace("/admin");
       });
 
     window.addEventListener("straysafe:profile-updated", applySavedPrefs);
@@ -77,20 +113,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       window.removeEventListener("straysafe:profile-updated", applySavedPrefs);
       window.removeEventListener("storage", applySavedPrefs);
     };
-  }, [router]);
+  }, [isGatePage, isLoginPage, router]);
 
   async function handleSignOut() {
     await fetch(`${API_BASE}/api/admin/auth/logout`, {
       method: "POST",
       credentials: "include",
     }).catch(() => {});
-    router.push("/admin-login");
+    setAdminGateUnlocked(false);
+    router.push("/admin");
+  }
+
+  if (isStandaloneAdminPage) {
+    return <>{children}</>;
   }
 
   if (checkingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FFFFEA] text-[#243024] text-sm">
-        Verifying coordinator session...
+        Verifying administrator session...
       </div>
     );
   }
@@ -102,7 +143,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           collapsed ? "w-20" : "w-64"
         } shrink-0 bg-[#756BAA] text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
       >
-        <div className={`flex ${collapsed ? "justify-center" : "justify-end"} p-5`}>
+        <div
+          className={`flex ${collapsed ? "justify-center" : "justify-end"} p-5`}
+        >
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
@@ -129,7 +172,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           )}
           {!collapsed && (
             <div className="leading-tight overflow-hidden">
-              <p className="font-bold text-sm truncate text-[#FFFFEA]">{adminName}</p>
+              <p className="font-bold text-sm truncate text-[#FFFFEA]">
+                {adminName}
+              </p>
               <p className="text-xs text-[#C0AAEA]">Administrator</p>
             </div>
           )}

@@ -1,51 +1,135 @@
 import crypto from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
 
-
 const SESSION_COOKIE = "stray_safe_session";
+const DEFAULT_SESSION_TTL_SECONDS = 8 * 60 * 60; // 8 hours
 
-export type AdminSession = { email: string };
+export type AdminSession = {
+  email: string;
+  iat: number;
+  exp: number;
+};
+
+function getSessionSecret(): string {
+  const secret = process.env.BETTER_AUTH_SECRET?.trim();
+  if (secret) {
+    return secret;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("BETTER_AUTH_SECRET must be set in production.");
+  }
+
+  return "development-only-secret";
+}
+
+function getSessionTtlSeconds(): number {
+  const parsed = Number(process.env.SESSION_TTL_SECONDS);
+  if (Number.isFinite(parsed) && parsed > 0) {
+    return Math.floor(parsed);
+  }
+  return DEFAULT_SESSION_TTL_SECONDS;
+}
 
 function allowedDomain(): string {
-  return (process.env.ALLOWED_EMAIL_DOMAIN ?? "cvsu.edu.ph").toLowerCase();
+  return (process.env.ALLOWED_EMAIL_DOMAIN ?? "cvsu.edu.ph").trim().toLowerCase();
+}
+
+function configuredAdminEmails(): Set<string> {
+  return new Set(
+    (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
+  );
 }
 
 export function isAllowedEmail(email: string): boolean {
   const normalized = email.trim().toLowerCase();
-  return normalized.endsWith(`@${allowedDomain()}`) &&
-    (process.env.ADMIN_EMAILS ?? "")
-      .split(",")
-      .map((value) => value.trim().toLowerCase())
-      .includes(normalized);
+  if (!normalized || !normalized.endsWith(`@${allowedDomain()}`)) {
+    return false;
+  }
+
+  const allowlist = configuredAdminEmails();
+  if (allowlist.size === 0) {
+    return true;
+  }
+
+  return allowlist.has(normalized);
+}
+
+export function isAuthorizedAdmin(email: string, hasActiveDbAdmin: boolean): boolean {
+  return hasActiveDbAdmin && isAllowedEmail(email);
 }
 
 function signature(value: string): string {
   return crypto
-    .createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "development-only-secret")
+    .createHmac("sha256", getSessionSecret())
     .update(value)
     .digest("base64url");
 }
 
 export function createSessionCookie(email: string): string {
-  const value = Buffer.from(JSON.stringify({ email, emailVerified: true })).toString("base64url");
+  const nowSec = Math.floor(Date.now() / 1000);
+  const ttlSec = getSessionTtlSeconds();
+  const payload = {
+    email: email.trim().toLowerCase(),
+    emailVerified: true,
+    iat: nowSec,
+    exp: nowSec + ttlSec,
+  };
+
+  const value = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   return `${value}.${signature(value)}`;
 }
 
 function sessionFromRequest(req: Request): AdminSession | null {
-  const raw = req.headers.cookie?.split(";").map((part) => part.trim())
-    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+  const raw = req.headers.cookie
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+    ?.slice(SESSION_COOKIE.length + 1);
+
   if (!raw) return null;
+
   const [value, providedSignature] = raw.split(".");
-  const expectedSignature = value ? signature(value) : "";
-  if (!value || !providedSignature ||
-    providedSignature.length !== expectedSignature.length ||
-    !crypto.timingSafeEqual(Buffer.from(providedSignature), Buffer.from(expectedSignature))) return null;
+  if (!value || !providedSignature) return null;
+
+  const expectedSignature = signature(value);
+  const sigBuf = Buffer.from(providedSignature, "utf8");
+  const expBuf = Buffer.from(expectedSignature, "utf8");
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
   try {
     const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as {
-      email?: string;
-      emailVerified?: boolean;
+      email?: unknown;
+      emailVerified?: unknown;
+      iat?: unknown;
+      exp?: unknown;
     };
-    return parsed.email && parsed.emailVerified ? { email: parsed.email.toLowerCase() } : null;
+
+    if (
+      typeof parsed.email !== "string" ||
+      !parsed.email.trim() ||
+      parsed.emailVerified !== true ||
+      typeof parsed.iat !== "number" ||
+      typeof parsed.exp !== "number"
+    ) {
+      return null;
+    }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (parsed.exp <= nowSec) {
+      return null;
+    }
+
+    return {
+      email: parsed.email.trim().toLowerCase(),
+      iat: parsed.iat,
+      exp: parsed.exp,
+    };
   } catch {
     return null;
   }
@@ -70,10 +154,24 @@ export function getSession(req: Request): AdminSession | null {
 }
 
 export function setSession(res: Response, email: string): void {
-  const sameSite = process.env.NODE_ENV === "production" ? "None" : "Lax";
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const isProd = process.env.NODE_ENV === "production";
+  const sameSite = isProd ? "None" : "Lax";
+  const secure = isProd ? "; Secure" : "";
+  const maxAge = getSessionTtlSeconds();
+
   res.setHeader(
     "Set-Cookie",
-    `${SESSION_COOKIE}=${createSessionCookie(email)}; Path=/; Max-Age=28800; HttpOnly; SameSite=${sameSite}${secure}`,
+    `${SESSION_COOKIE}=${createSessionCookie(email)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=${sameSite}${secure}`,
+  );
+}
+
+export function clearSession(res: Response): void {
+  const isProd = process.env.NODE_ENV === "production";
+  const sameSite = isProd ? "None" : "Lax";
+  const secure = isProd ? "; Secure" : "";
+
+  res.setHeader(
+    "Set-Cookie",
+    `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=${sameSite}${secure}`,
   );
 }

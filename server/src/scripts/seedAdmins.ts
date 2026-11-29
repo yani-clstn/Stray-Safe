@@ -15,16 +15,16 @@ const pool = new Pool({
       : false,
 });
 
-// Replace with your actual coordinator emails and initial passwords (or pass via env vars)
+// Replace with your actual administrator emails and initial passwords (or pass via env vars)
 const TEAM_ADMINS = [
   {
-    name: "Coordinator 1",
-    email: "coordinator1@cvsu.edu.ph",
+    name: "Administrator 1",
+    email: "administrator1@cvsu.edu.ph",
     password: process.env.SEED_ADMIN_1_PASSWORD || "ChangeMeNow123!",
   },
   {
-    name: "Coordinator 2",
-    email: "coordinator2@cvsu.edu.ph",
+    name: "Administrator 2",
+    email: "administrator2@cvsu.edu.ph",
     password: process.env.SEED_ADMIN_2_PASSWORD || "ChangeMeNow123!",
   },
 ];

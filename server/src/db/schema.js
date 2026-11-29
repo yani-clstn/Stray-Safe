@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.settings = exports.adminAuditLog = exports.deviceCommands = exports.feedingEvents = exports.feedingSchedules = exports.alerts = exports.readings = exports.stations = void 0;
+exports.settings = exports.adminAuditLog = exports.admins = exports.deviceCommands = exports.feedingEvents = exports.feedingSchedules = exports.alerts = exports.readings = exports.stations = void 0;
 const pg_core_1 = require("drizzle-orm/pg-core");
 exports.stations = (0, pg_core_1.pgTable)("stations", {
     id: (0, pg_core_1.text)("id").primaryKey(), // e.g., "station-01"
@@ -55,6 +55,14 @@ exports.deviceCommands = (0, pg_core_1.pgTable)("device_commands", {
     expiresAt: (0, pg_core_1.timestamp)("expires_at").notNull(),
     executedAt: (0, pg_core_1.timestamp)("executed_at"),
     error: (0, pg_core_1.text)("error"),
+});
+exports.admins = (0, pg_core_1.pgTable)("admins", {
+    id: (0, pg_core_1.serial)("id").primaryKey(),
+    name: (0, pg_core_1.text)("name").notNull(),
+    email: (0, pg_core_1.text)("email").notNull().unique(),
+    passwordHash: (0, pg_core_1.text)("password_hash").notNull(),
+    isActive: (0, pg_core_1.boolean)("is_active").default(true).notNull(),
+    createdAt: (0, pg_core_1.timestamp)("created_at").defaultNow().notNull(),
 });
 exports.adminAuditLog = (0, pg_core_1.pgTable)("admin_audit_log", {
     id: (0, pg_core_1.serial)("id").primaryKey(),

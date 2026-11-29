@@ -6,10 +6,21 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Pool } from "pg";
 import { z } from "zod";
-import { getSession, isAllowedEmail, requireAdmin, setSession } from "./auth.js";
+import {
+  clearSession,
+  getSession,
+  isAllowedEmail,
+  isAuthorizedAdmin,
+  requireAdmin,
+  setSession,
+} from "./auth.js";
 
 dotenv.config({ path: path.resolve(process.cwd(), "server/.env") });
 dotenv.config();
+
+if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET?.trim()) {
+  throw new Error("BETTER_AUTH_SECRET must be configured in production.");
+}
 
 const app = express();
 const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:3001";
@@ -131,14 +142,19 @@ app.get("/api/auth/session", asyncRoute(async (req, res) => {
     [session.email],
   );
   const admin = result.rows[0];
-  const isAdmin = Boolean(admin?.is_active) || isAllowedEmail(session.email);
+  const isAdmin = isAuthorizedAdmin(session.email, Boolean(admin?.is_active));
+
+  if (!isAdmin) {
+    res.json({ user: null, isAdmin: false });
+    return;
+  }
 
   res.json({
     user: {
-      ...session,
+      email: session.email,
       name: admin?.name ?? session.email.split("@")[0],
     },
-    isAdmin,
+    isAdmin: true,
   });
 }));
 
@@ -179,7 +195,7 @@ app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
   const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "cvsu.edu.ph").toLowerCase();
 
   if (!email.endsWith(`@${allowedDomain}`)) {
-    res.status(403).json({ message: `Please use your authorized @${allowedDomain} coordinator email.` });
+    res.status(403).json({ message: `Please use your authorized @${allowedDomain} administrator email.` });
     return;
   }
 
@@ -196,13 +212,13 @@ app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
 
   const admin = result.rows[0];
   if (!admin || !admin.is_active) {
-    res.status(401).json({ message: "Invalid coordinator credentials." });
+    res.status(401).json({ message: "Invalid administrator credentials." });
     return;
   }
 
   const passwordMatches = await bcrypt.compare(parsed.data.password, admin.password_hash);
   if (!passwordMatches) {
-    res.status(401).json({ message: "Invalid coordinator credentials." });
+    res.status(401).json({ message: "Invalid administrator credentials." });
     return;
   }
 
@@ -535,11 +551,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 app.post("/api/admin/auth/logout", (_req, res) => {
-  res.clearCookie("stray_safe_session", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-  });
+  clearSession(res);
   res.json({ ok: true });
 });
 

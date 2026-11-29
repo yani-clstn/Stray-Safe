@@ -8,11 +8,15 @@ const node_path_1 = __importDefault(require("node:path"));
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const node_crypto_1 = __importDefault(require("node:crypto"));
+const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const pg_1 = require("pg");
 const zod_1 = require("zod");
 const auth_js_1 = require("./auth.js");
 dotenv_1.default.config({ path: node_path_1.default.resolve(process.cwd(), "server/.env") });
 dotenv_1.default.config();
+if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET?.trim()) {
+    throw new Error("BETTER_AUTH_SECRET must be configured in production.");
+}
 const app = (0, express_1.default)();
 const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:3001";
 app.use((0, cors_1.default)({ origin: [clientOrigin, "http://localhost:3001"], credentials: true }));
@@ -94,10 +98,27 @@ async function createAlertIfNeeded(stationId, type, message) {
        WHERE station_id = $1 AND type = $2 AND resolved = false
      )`, [stationId, type, message]);
 }
-app.get("/api/auth/session", (req, res) => {
+app.get("/api/auth/session", asyncRoute(async (req, res) => {
     const session = (0, auth_js_1.getSession)(req);
-    res.json(session ? { user: session, isAdmin: (0, auth_js_1.isAllowedEmail)(session.email) } : { user: null, isAdmin: false });
-});
+    if (!session) {
+        res.json({ user: null, isAdmin: false });
+        return;
+    }
+    const result = await pool.query("SELECT name, is_active FROM admins WHERE email = $1 LIMIT 1", [session.email]);
+    const admin = result.rows[0];
+    const isAdmin = (0, auth_js_1.isAuthorizedAdmin)(session.email, Boolean(admin?.is_active));
+    if (!isAdmin) {
+        res.json({ user: null, isAdmin: false });
+        return;
+    }
+    res.json({
+        user: {
+            email: session.email,
+            name: admin?.name ?? session.email.split("@")[0],
+        },
+        isAdmin: true,
+    });
+}));
 // Local smoke-test login. Production deployments must use the configured Google Better Auth handler.
 app.post("/api/auth/dev-login", (req, res) => {
     if (process.env.NODE_ENV === "production") {
@@ -117,6 +138,41 @@ app.post("/api/auth/dev-login", (req, res) => {
     (0, auth_js_1.setSession)(res, email);
     res.json({ ok: true });
 });
+app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
+    const parsed = zod_1.z
+        .object({
+        email: zod_1.z.string().email(),
+        password: zod_1.z.string().min(1),
+    })
+        .safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({ message: "Please provide a valid email and password." });
+        return;
+    }
+    const email = parsed.data.email.trim().toLowerCase();
+    const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "cvsu.edu.ph").toLowerCase();
+    if (!email.endsWith(`@${allowedDomain}`)) {
+        res.status(403).json({ message: `Please use your authorized @${allowedDomain} administrator email.` });
+        return;
+    }
+    const result = await pool.query("SELECT id, name, email, password_hash, is_active FROM admins WHERE email = $1 LIMIT 1", [email]);
+    const admin = result.rows[0];
+    if (!admin || !admin.is_active) {
+        res.status(401).json({ message: "Invalid administrator credentials." });
+        return;
+    }
+    const passwordMatches = await bcryptjs_1.default.compare(parsed.data.password, admin.password_hash);
+    if (!passwordMatches) {
+        res.status(401).json({ message: "Invalid administrator credentials." });
+        return;
+    }
+    (0, auth_js_1.setSession)(res, admin.email);
+    await audit(admin.email, "admin.login", null, { adminId: admin.id });
+    res.json({
+        ok: true,
+        admin: { id: admin.id, name: admin.name, email: admin.email },
+    });
+}));
 app.post("/api/readings", asyncRoute(async (req, res) => {
     const parsed = readingSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -383,4 +439,8 @@ if (process.env.NODE_ENV !== "production") {
     const port = process.env.PORT ?? 3000;
     app.listen(port, () => console.log(`Server running locally on port ${port}`));
 }
+app.post("/api/admin/auth/logout", (_req, res) => {
+    (0, auth_js_1.clearSession)(res);
+    res.json({ ok: true });
+});
 exports.default = app;
