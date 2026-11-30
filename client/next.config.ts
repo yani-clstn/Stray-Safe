@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const proxyOrigin = process.env.API_PROXY_ORIGIN ?? "http://localhost:3000";
 const publicApiOrigin = process.env.NEXT_PUBLIC_API_URL ?? "";
+const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
 const connectSources = Array.from(
   new Set(
@@ -11,7 +12,7 @@ const connectSources = Array.from(
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${devEval}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",

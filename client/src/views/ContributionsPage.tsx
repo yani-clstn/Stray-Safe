@@ -1,63 +1,136 @@
 "use client";
 
-import { useState } from "react";
-import { GitCommit, Calendar as CalendarIcon, ChevronDown, CheckCircle2, Calendar } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  GitCommit,
+  Calendar as CalendarIcon,
+  ChevronDown,
+  CheckCircle2,
+  Calendar,
+} from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-const MOCK_CONTRIBUTION_LOGS = [
-  {
-    id: "log-1",
-    date: "Sep 2, 2026",
-    title: "restock: added 3.5 kg Whiskas Dry Kibble from Maria Santos",
-    author: "Maria Santos",
-    timeAgo: "15 minutes ago",
-    kg: 3.5,
-    status: "Verified",
-    hash: "e7bc5ae",
-  },
-  {
-    id: "log-2",
-    date: "Sep 2, 2026",
-    title: "restock: added 2 cans wet food and 1kg dry kibble (Anonymous donor)",
-    author: "Anonymous",
-    timeAgo: "2 hours ago",
-    kg: 2.0,
-    status: "Verified",
-    hash: "53ec37d",
-  },
-  {
-    id: "log-3",
-    date: "Sep 1, 2026",
-    title: "restock: bulk donation 7.0 kg Aozi Cat Food via Student Council",
-    author: "CvSU Student Council",
-    timeAgo: "1 day ago",
-    kg: 7.0,
-    status: "Verified",
-    hash: "4a60cb6",
-  },
-  {
-    id: "log-4",
-    date: "Aug 30, 2026",
-    title: "restock: added 4.0 kg Pedigree / generic mix by Juan Dela Cruz",
-    author: "Juan Dela Cruz",
-    timeAgo: "3 days ago",
-    kg: 4.0,
-    status: "Verified",
-    hash: "9b12fe2",
-  },
-];
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+
+interface PublicContributionItem {
+  id: number;
+  contributorName: string;
+  orgOrCourse: string;
+  contributionType: string;
+  itemType: string;
+  quantityLabel: string;
+  quantityKg: number | string | null;
+  dropOffWindow: string;
+  status: string;
+  published: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+interface FormattedContributionLog {
+  id: string;
+  date: string;
+  title: string;
+  author: string;
+  orgOrCourse: string;
+  quantityLabel: string;
+  kg: number | null;
+  status: string;
+  hash: string;
+}
+
+function formatDateLabel(isoDate: string): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return "Recent";
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatHash(id: number): string {
+  return id.toString(16).padStart(7, "0");
+}
 
 export default function ContributionsPage() {
+  const [items, setItems] = useState<PublicContributionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>("All Time");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  const dateOptions = ["All Time", "Sep 2, 2026", "Sep 1, 2026", "Aug 30, 2026"];
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/contributions`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error || "Failed to load public contributions.");
+        }
+        return data;
+      })
+      .then((data) => {
+        if (!active) return;
+        setItems(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setErrorMessage(
+          err instanceof Error ? err.message : "Could not load contributions."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  const filteredLogs = selectedDateFilter === "All Time"
-    ? MOCK_CONTRIBUTION_LOGS
-    : MOCK_CONTRIBUTION_LOGS.filter((log) => log.date === selectedDateFilter);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const logs = useMemo<FormattedContributionLog[]>(() => {
+    return items.map((item) => {
+      const numericKg =
+        item.quantityKg === null || item.quantityKg === undefined
+          ? null
+          : Number(item.quantityKg);
+      const validKg =
+        numericKg !== null && Number.isFinite(numericKg) && numericKg > 0
+          ? numericKg
+          : null;
+      const statusLabel =
+        item.status === "restocked"
+          ? "Restocked"
+          : item.status === "verified"
+            ? "Verified"
+            : "Published";
+
+      return {
+        id: String(item.id),
+        date: formatDateLabel(item.publishedAt ?? item.createdAt),
+        title: `${item.itemType}: ${item.quantityLabel} from ${item.contributorName}`,
+        author: item.contributorName,
+        orgOrCourse: item.orgOrCourse,
+        quantityLabel: item.quantityLabel,
+        kg: validKg,
+        status: statusLabel,
+        hash: formatHash(item.id),
+      };
+    });
+  }, [items]);
+
+  const dateOptions = useMemo(() => {
+    const uniqueDates = Array.from(new Set(logs.map((log) => log.date)));
+    return ["All Time", ...uniqueDates];
+  }, [logs]);
+
+  const filteredLogs =
+    selectedDateFilter === "All Time"
+      ? logs
+      : logs.filter((log) => log.date === selectedDateFilter);
 
   const groupedLogs = filteredLogs.reduce((acc, log) => {
     if (!acc[log.date]) {
@@ -65,7 +138,7 @@ export default function ContributionsPage() {
     }
     acc[log.date].push(log);
     return acc;
-  }, {} as Record<string, typeof MOCK_CONTRIBUTION_LOGS>);
+  }, {} as Record<string, FormattedContributionLog[]>);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 max-w-5xl mx-auto w-full">
@@ -75,7 +148,7 @@ export default function ContributionsPage() {
             <GitCommit className="w-5 h-5 text-[#756BAA]" /> Restock Contributions Timeline
           </h2>
           <p className="text-xs text-stone-500 dark:text-slate-400 font-medium">
-            Auditable history of verified food logs and station replenishment activities
+            Published history of verified pledges and station replenishment activities
           </p>
         </div>
 
@@ -111,7 +184,9 @@ export default function ContributionsPage() {
                     }`}
                   >
                     <span>{option}</span>
-                    {selectedDateFilter === option && <CheckCircle2 className="w-3.5 h-3.5 text-[#756BAA]" />}
+                    {selectedDateFilter === option && (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#756BAA]" />
+                    )}
                   </button>
                 ))}
               </div>
@@ -120,15 +195,27 @@ export default function ContributionsPage() {
         </div>
       </div>
 
+      {errorMessage && (
+        <div className="rounded-2xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+          {errorMessage}
+        </div>
+      )}
+
       <div className="space-y-6">
-        {Object.keys(groupedLogs).length === 0 ? (
+        {loading ? (
           <div className="p-8 text-center rounded-3xl border border-stone-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
             <p className="text-xs text-stone-500 dark:text-slate-400 font-medium">
-              No contribution logs found for {selectedDateFilter}.
+              Loading published contributions...
+            </p>
+          </div>
+        ) : Object.keys(groupedLogs).length === 0 ? (
+          <div className="p-8 text-center rounded-3xl border border-stone-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+            <p className="text-xs text-stone-500 dark:text-slate-400 font-medium">
+              No published contribution logs found for {selectedDateFilter}.
             </p>
           </div>
         ) : (
-          Object.entries(groupedLogs).map(([dateGroup, logs]) => (
+          Object.entries(groupedLogs).map(([dateGroup, groupItems]) => (
             <div key={dateGroup} className="space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 px-1 text-stone-700 dark:text-slate-300">
                 <Calendar className="w-3.5 h-3.5 text-[#756BAA]" /> Restocks on {dateGroup}
@@ -136,7 +223,7 @@ export default function ContributionsPage() {
 
               <Card className="rounded-3xl border border-stone-300/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
                 <CardContent className="p-0 divide-y divide-stone-200 dark:divide-slate-800">
-                  {logs.map((log) => (
+                  {groupItems.map((log) => (
                     <div
                       key={log.id}
                       className="p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 transition-colors hover:bg-stone-50 dark:hover:bg-slate-800/50"
@@ -146,9 +233,11 @@ export default function ContributionsPage() {
                           {log.title}
                         </p>
                         <div className="flex items-center gap-2 text-xs font-medium text-stone-500 dark:text-slate-400">
-                          <span className="text-stone-900 dark:text-slate-200 font-semibold">{log.author}</span>
+                          <span className="text-stone-900 dark:text-slate-200 font-semibold">
+                            {log.author}
+                          </span>
                           <span>•</span>
-                          <span>contributed {log.timeAgo}</span>
+                          <span>{log.orgOrCourse}</span>
                         </div>
                       </div>
 
@@ -158,7 +247,7 @@ export default function ContributionsPage() {
                         </Badge>
 
                         <span className="text-xs font-bold px-2.5 py-1 rounded-xl border border-[#756BAA]/30 bg-[#C0AAEA]/15 text-[#756BAA] dark:text-[#C0AAEA]">
-                          +{log.kg} kg
+                          {log.kg !== null ? `+${log.kg} kg` : log.quantityLabel}
                         </span>
 
                         <code className="text-[11px] font-mono px-2 py-1 rounded-lg border border-stone-300 dark:border-slate-700 bg-stone-100 dark:bg-slate-800 text-stone-800 dark:text-slate-300">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
@@ -18,9 +18,11 @@ import {
   type AlertState,
   type Severity,
   type StationAlertItem,
+  fetchAdminStudentReports,
   loadAlerts,
   REPORTS_UPDATED_EVENT,
   saveAlerts,
+  updateAdminStudentReport,
 } from "@/lib/reportsStore";
 
 const greatVibes = Great_Vibes({
@@ -37,27 +39,67 @@ const syne = Syne({
 
 type StatusTab = "all" | AlertState | "archived";
 
+function mergeAlertsWithDbReports(
+  localItems: StationAlertItem[],
+  dbReports: StationAlertItem[]
+): StationAlertItem[] {
+  const nonReportLocal = localItems.filter(
+    (item) => item.source !== "student-report"
+  );
+  const byId = new Map<string, StationAlertItem>();
+  for (const item of [...dbReports, ...nonReportLocal]) {
+    byId.set(item.id, item);
+  }
+  return Array.from(byId.values());
+}
+
 export default function AdminReportsPage() {
   const [alerts, setAlerts] = useState<StationAlertItem[]>(() => loadAlerts());
   const [severityFilter, setSeverityFilter] = useState<"all" | Severity>("all");
   const [statusFilter, setStatusFilter] = useState<StatusTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const syncFromStoreAndApi = useCallback(async () => {
+    const localItems = loadAlerts();
+    setAlerts(localItems);
+
+    try {
+      const [activeReports, archivedReports] = await Promise.all([
+        fetchAdminStudentReports({ archived: false }),
+        fetchAdminStudentReports({ archived: true }),
+      ]);
+      const merged = mergeAlertsWithDbReports(localItems, [
+        ...activeReports,
+        ...archivedReports,
+      ]);
+      setAlerts(merged);
+      setSyncError(null);
+    } catch (err) {
+      setSyncError(
+        err instanceof Error
+          ? err.message
+          : "Showing cached items; live database sync unavailable."
+      );
+    }
+  }, []);
 
   useEffect(() => {
-    const syncFromStore = () => {
-      setAlerts(loadAlerts());
+    void syncFromStoreAndApi();
+
+    const handleLocalEvent = () => {
+      void syncFromStoreAndApi();
     };
 
-    syncFromStore();
-    window.addEventListener(REPORTS_UPDATED_EVENT, syncFromStore);
-    window.addEventListener("storage", syncFromStore);
+    window.addEventListener(REPORTS_UPDATED_EVENT, handleLocalEvent);
+    window.addEventListener("storage", handleLocalEvent);
 
     return () => {
-      window.removeEventListener(REPORTS_UPDATED_EVENT, syncFromStore);
-      window.removeEventListener("storage", syncFromStore);
+      window.removeEventListener(REPORTS_UPDATED_EVENT, handleLocalEvent);
+      window.removeEventListener("storage", handleLocalEvent);
     };
-  }, []);
+  }, [syncFromStoreAndApi]);
 
   const stats = useMemo(() => {
     const activeItems = alerts.filter((a) => !a.archived);
@@ -110,34 +152,49 @@ export default function AdminReportsPage() {
     });
   }, [alerts, severityFilter, statusFilter, searchQuery]);
 
+  const applyItemPatch = async (
+    id: string,
+    patch: { status?: AlertState; severity?: Severity; archived?: boolean }
+  ) => {
+    const target = alerts.find((item) => item.id === id);
+    if (!target) return;
+
+    const optimistic = alerts.map((item) =>
+      item.id === id ? { ...item, ...patch } : item
+    );
+    setAlerts(optimistic);
+    saveAlerts(
+      optimistic.filter((item) => item.source !== "student-report" || !item.dbId)
+    );
+
+    if (target.dbId !== undefined) {
+      try {
+        const updated = await updateAdminStudentReport(target.dbId, patch);
+        setAlerts((prev) =>
+          prev.map((item) => (item.id === id ? updated : item))
+        );
+        setSyncError(null);
+      } catch (err) {
+        setSyncError(
+          err instanceof Error
+            ? err.message
+            : "Failed to save report update to database."
+        );
+        void syncFromStoreAndApi();
+      }
+    }
+  };
+
   const updateAlertStatus = (id: string, nextStatus: AlertState) => {
-    setAlerts((prev) => {
-      const updated = prev.map((item) =>
-        item.id === id ? { ...item, status: nextStatus } : item
-      );
-      saveAlerts(updated);
-      return updated;
-    });
+    void applyItemPatch(id, { status: nextStatus });
   };
 
   const updateAlertSeverity = (id: string, nextSeverity: Severity) => {
-    setAlerts((prev) => {
-      const updated = prev.map((item) =>
-        item.id === id ? { ...item, severity: nextSeverity } : item
-      );
-      saveAlerts(updated);
-      return updated;
-    });
+    void applyItemPatch(id, { severity: nextSeverity });
   };
 
   const toggleArchiveAlert = (id: string, archived: boolean) => {
-    setAlerts((prev) => {
-      const updated = prev.map((item) =>
-        item.id === id ? { ...item, archived } : item
-      );
-      saveAlerts(updated);
-      return updated;
-    });
+    void applyItemPatch(id, { archived });
   };
 
   const handleExportCsv = () => {
@@ -219,6 +276,12 @@ export default function AdminReportsPage() {
       {exportNotice && (
         <div className="rounded-2xl border border-[#608460]/30 bg-[#C2D198]/35 px-4 py-2.5 text-xs font-bold text-[#243024]">
           {exportNotice}
+        </div>
+      )}
+
+      {syncError && (
+        <div className="rounded-2xl border border-[#756BAA]/30 bg-[#C0AAEA]/20 px-4 py-2.5 text-xs font-semibold text-[#243024]">
+          {syncError}
         </div>
       )}
 
