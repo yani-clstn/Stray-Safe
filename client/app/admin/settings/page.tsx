@@ -132,9 +132,14 @@ export default function AdminSettingsPage() {
     window.setTimeout(() => setStatusBanner(null), 4000);
   };
 
-  const broadcastProfileUpdate = (nextAccount: AdminAccountProfile) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextAccount));
-    window.dispatchEvent(new Event("straysafe:profile-updated"));
+  const saveLocalPreferences = (nextAccount: AdminAccountProfile) => {
+    try {
+      const { fullName: _ignoredName, email: _ignoredEmail, ...localPrefs } = nextAccount;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(localPrefs));
+      window.dispatchEvent(new Event("straysafe:profile-updated"));
+    } catch {
+      // Ignore storage write errors
+    }
   };
 
   const persistAdminAccounts = (next: AdminAccountRecord[]) => {
@@ -151,56 +156,59 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     let active = true;
-    const savedPrefs =
-      typeof window !== "undefined"
-        ? JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}")
-        : {};
+    let savedPrefs: Partial<AdminAccountProfile> = {};
 
-    if (typeof window !== "undefined") {
-      try {
-        const rawAccounts = window.localStorage.getItem(
-          ADMIN_ACCOUNTS_STORAGE_KEY
-        );
-        if (rawAccounts) {
-          const parsedAccounts = JSON.parse(rawAccounts);
-          if (Array.isArray(parsedAccounts) && parsedAccounts.length > 0) {
-            setAdminAccounts(parsedAccounts);
-          }
-        } else {
-          window.localStorage.setItem(
-            ADMIN_ACCOUNTS_STORAGE_KEY,
-            JSON.stringify(DEFAULT_ADMIN_ACCOUNTS)
-          );
-        }
-      } catch {
-        // Keep defaults on parse error
+    try {
+      const rawPrefs = window.localStorage.getItem(STORAGE_KEY);
+      if (rawPrefs) {
+        savedPrefs = JSON.parse(rawPrefs);
       }
+      const rawAccounts = window.localStorage.getItem(
+        ADMIN_ACCOUNTS_STORAGE_KEY
+      );
+      if (rawAccounts) {
+        const parsedAccounts = JSON.parse(rawAccounts);
+        if (Array.isArray(parsedAccounts) && parsedAccounts.length > 0) {
+          setAdminAccounts(parsedAccounts);
+        }
+      } else {
+        window.localStorage.setItem(
+          ADMIN_ACCOUNTS_STORAGE_KEY,
+          JSON.stringify(DEFAULT_ADMIN_ACCOUNTS)
+        );
+      }
+    } catch {
+      // Keep defaults on parse error
     }
 
-    fetch(`${API_BASE}/api/auth/session`, { credentials: "include" })
-      .then((res) => res.json())
-      .then((data) => {
+    fetch(`${API_BASE}/api/admin/profile`, { credentials: "include" })
+      .then(async (res) => {
+        if (!res.ok) {
+          const payload = await res.json().catch(() => ({}));
+          throw new Error(payload?.error || payload?.message || "Failed to load admin profile.");
+        }
+        return res.json();
+      })
+      .then((profileData) => {
         if (!active) return;
-        const sessionUser = data?.user;
         setAccount((prev) => ({
           ...prev,
           ...savedPrefs,
-          fullName:
-            savedPrefs.fullName ||
-            sessionUser?.name ||
-            (sessionUser?.email
-              ? sessionUser.email.split("@")[0]
-              : prev.fullName),
-          email: sessionUser?.email || savedPrefs.email || prev.email,
+          fullName: profileData?.name ?? prev.fullName,
+          email: profileData?.email ?? prev.email,
           avatarDataUrl:
             typeof savedPrefs.avatarDataUrl === "string"
               ? savedPrefs.avatarDataUrl
               : prev.avatarDataUrl,
         }));
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
         setAccount((prev) => ({ ...prev, ...savedPrefs }));
+        showNotice(
+          "error",
+          err instanceof Error ? err.message : "Could not load admin profile from server."
+        );
       })
       .finally(() => {
         if (active) setLoadingProfile(false);
@@ -239,8 +247,8 @@ export default function AdminSettingsPage() {
       const result = typeof reader.result === "string" ? reader.result : null;
       const updated = { ...account, avatarDataUrl: result };
       setAccount(updated);
-      broadcastProfileUpdate(updated);
-      showNotice("success", "Changes made saved.");
+      saveLocalPreferences(updated);
+      showNotice("success", "Profile picture preference updated.");
     };
     reader.readAsDataURL(file);
   };
@@ -249,32 +257,44 @@ export default function AdminSettingsPage() {
     const updated = { ...account, avatarDataUrl: null };
     setAccount(updated);
     if (fileInputRef.current) fileInputRef.current.value = "";
-    broadcastProfileUpdate(updated);
-    showNotice("success", "Changes made saved.");
+    saveLocalPreferences(updated);
+    showNotice("success", "Profile picture removed.");
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!account.fullName.trim() || !account.email.trim()) {
-      showNotice(
-        "error",
-        "Please provide both your full name and email address."
-      );
+    if (!account.fullName.trim()) {
+      showNotice("error", "Please provide your full name.");
       return;
     }
 
     setSavingProfile(true);
     try {
-      broadcastProfileUpdate(account);
-
-      await fetch(`${API_BASE}/api/admin/profile`, {
+      const res = await fetch(`${API_BASE}/api/admin/profile`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(account),
-      }).catch(() => null);
+        body: JSON.stringify({ name: account.fullName.trim() }),
+      });
 
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || data?.message || "Failed to save account profile.");
+      }
+
+      const updated: AdminAccountProfile = {
+        ...account,
+        fullName: typeof data?.name === "string" ? data.name : account.fullName.trim(),
+        email: typeof data?.email === "string" ? data.email : account.email,
+      };
+      setAccount(updated);
+      saveLocalPreferences(updated);
       showNotice("success", "Changes made saved.");
+    } catch (err) {
+      showNotice(
+        "error",
+        err instanceof Error ? err.message : "Could not save account profile."
+      );
     } finally {
       setSavingProfile(false);
     }
@@ -306,7 +326,7 @@ export default function AdminSettingsPage() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.message || "Password update failed.");
+        throw new Error(data?.error || data?.message || "Password update failed.");
       }
 
       setCurrentPassword("");
@@ -359,7 +379,7 @@ export default function AdminSettingsPage() {
     setNewAdminEmail("");
     showNotice(
       "success",
-      `Added ${normalizedEmail} (${newAdminRole.replace("_", " ")}).`
+      `Added ${normalizedEmail} (${newAdminRole.replace("_", " ")}) to local view.`
     );
   };
 
@@ -382,7 +402,7 @@ export default function AdminSettingsPage() {
 
     const next = adminAccounts.filter((item) => item.id !== id);
     persistAdminAccounts(next);
-    showNotice("success", `Removed ${target.email} from admin accounts.`);
+    showNotice("success", `Removed ${target.email} from local view.`);
   };
 
   if (loadingProfile) {
@@ -515,9 +535,11 @@ export default function AdminSettingsPage() {
                 <input
                   type="text"
                   value={account.roleTitle}
-                  onChange={(e) =>
-                    setAccount((a) => ({ ...a, roleTitle: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    const next = { ...account, roleTitle: e.target.value };
+                    setAccount(next);
+                    saveLocalPreferences(next);
+                  }}
                   className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs font-medium text-[#243024] focus:outline-none focus:border-[#756BAA]"
                 />
               </div>
@@ -531,10 +553,8 @@ export default function AdminSettingsPage() {
                   <input
                     type="email"
                     value={account.email}
-                    onChange={(e) =>
-                      setAccount((a) => ({ ...a, email: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] pl-8 pr-3 py-2 text-xs font-medium text-[#243024] focus:outline-none focus:border-[#756BAA]"
+                    readOnly
+                    className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 pl-8 pr-3 py-2 text-xs font-medium text-[#4F5E4F] focus:outline-none"
                   />
                 </div>
               </div>
@@ -546,9 +566,11 @@ export default function AdminSettingsPage() {
                 <input
                   type="text"
                   value={account.phone}
-                  onChange={(e) =>
-                    setAccount((a) => ({ ...a, phone: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    const next = { ...account, phone: e.target.value };
+                    setAccount(next);
+                    saveLocalPreferences(next);
+                  }}
                   placeholder="+63 9XX XXX XXXX"
                   className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs font-medium text-[#243024] focus:outline-none focus:border-[#756BAA]"
                 />
@@ -562,12 +584,11 @@ export default function AdminSettingsPage() {
               <input
                 type="text"
                 value={account.campusAffiliation}
-                onChange={(e) =>
-                  setAccount((a) => ({
-                    ...a,
-                    campusAffiliation: e.target.value,
-                  }))
-                }
+                onChange={(e) => {
+                  const next = { ...account, campusAffiliation: e.target.value };
+                  setAccount(next);
+                  saveLocalPreferences(next);
+                }}
                 className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs font-medium text-[#243024] focus:outline-none focus:border-[#756BAA]"
               />
             </div>
@@ -590,12 +611,11 @@ export default function AdminSettingsPage() {
                 <input
                   type="checkbox"
                   checked={account.emailAlertsEnabled}
-                  onChange={(e) =>
-                    setAccount((a) => ({
-                      ...a,
-                      emailAlertsEnabled: e.target.checked,
-                    }))
-                  }
+                  onChange={(e) => {
+                    const next = { ...account, emailAlertsEnabled: e.target.checked };
+                    setAccount(next);
+                    saveLocalPreferences(next);
+                  }}
                   className="h-4 w-4 accent-[#608460] cursor-pointer"
                 />
               </label>
@@ -613,12 +633,11 @@ export default function AdminSettingsPage() {
                 <input
                   type="checkbox"
                   checked={account.loginSessionAlerts}
-                  onChange={(e) =>
-                    setAccount((a) => ({
-                      ...a,
-                      loginSessionAlerts: e.target.checked,
-                    }))
-                  }
+                  onChange={(e) => {
+                    const next = { ...account, loginSessionAlerts: e.target.checked };
+                    setAccount(next);
+                    saveLocalPreferences(next);
+                  }}
                   className="h-4 w-4 accent-[#608460] cursor-pointer"
                 />
               </label>
@@ -757,7 +776,7 @@ export default function AdminSettingsPage() {
                 Admin accounts
               </h2>
               <p className="text-xs text-[#4F5E4F]">
-                Who can sign into the Stray Safe admin panel
+                Directory preview for coordinator accounts (server access is governed by DB &amp; allowlist)
               </p>
             </div>
           </div>

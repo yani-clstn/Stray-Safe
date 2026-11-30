@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import {
   type IssueCategory,
-  submitStudentReport,
+  submitStudentReportApi,
 } from "@/lib/reportsStore";
 
 const greatVibes = Great_Vibes({
@@ -63,8 +63,9 @@ export default function StudentReportProblemPage() {
   const [description, setDescription] = useState("");
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -75,20 +76,32 @@ export default function StudentReportProblemPage() {
       return;
     }
 
-    const created = submitStudentReport({
-      reporterName,
-      contactInfo,
-      category,
-      areaDetail,
-      description,
-    });
+    setSubmitting(true);
+    try {
+      const created = await submitStudentReportApi({
+        reporterName,
+        contactInfo,
+        category,
+        areaDetail,
+        description,
+      });
 
-    setSubmittedRef(created.id);
+      setSubmittedRef(created.id);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Could not submit your report right now. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
     setSubmittedRef(null);
     setDescription("");
+    setErrorMsg(null);
   };
 
   return (
@@ -165,8 +178,9 @@ export default function StudentReportProblemPage() {
                   <button
                     key={item.label}
                     type="button"
+                    disabled={submitting}
                     onClick={() => setCategory(item.label)}
-                    className={`rounded-2xl border p-3.5 text-left transition flex items-start gap-3 cursor-pointer ${
+                    className={`rounded-2xl border p-3.5 text-left transition flex items-start gap-3 cursor-pointer disabled:opacity-60 ${
                       selected
                         ? "border-[#756BAA] bg-[#C0AAEA]/20 ring-2 ring-[#756BAA]/30"
                         : "border-[#756BAA]/15 bg-[#FFFFEA]/60 hover:border-[#756BAA]/40 hover:bg-white"
@@ -202,10 +216,11 @@ export default function StudentReportProblemPage() {
               <input
                 id="reporterName"
                 type="text"
+                disabled={submitting}
                 value={reporterName}
                 onChange={(e) => setReporterName(e.target.value)}
                 placeholder="e.g., Campus Supporter or your name"
-                className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none disabled:opacity-60"
               />
             </div>
 
@@ -220,10 +235,11 @@ export default function StudentReportProblemPage() {
               <input
                 id="contactInfo"
                 type="text"
+                disabled={submitting}
                 value={contactInfo}
                 onChange={(e) => setContactInfo(e.target.value)}
                 placeholder="Facebook link or email for follow-up"
-                className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none disabled:opacity-60"
               />
             </div>
           </div>
@@ -240,9 +256,10 @@ export default function StudentReportProblemPage() {
               <input
                 id="areaDetail"
                 type="text"
+                disabled={submitting}
                 value={areaDetail}
                 onChange={(e) => setAreaDetail(e.target.value)}
-                className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 pl-9 pr-3.5 py-2 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 pl-9 pr-3.5 py-2 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none disabled:opacity-60"
               />
             </div>
           </div>
@@ -258,10 +275,11 @@ export default function StudentReportProblemPage() {
             <textarea
               id="description"
               rows={4}
+              disabled={submitting}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe what you saw, approximate time, or anything helpful for station maintenance..."
-              className="w-full rounded-2xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none"
+              className="w-full rounded-2xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none disabled:opacity-60"
             />
           </div>
 
@@ -275,10 +293,11 @@ export default function StudentReportProblemPage() {
             </p>
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#756BAA] hover:bg-[#625896] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#FFFFEA] shadow-sm transition cursor-pointer self-end sm:self-auto"
+              disabled={submitting}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#756BAA] hover:bg-[#625896] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#FFFFEA] shadow-sm transition cursor-pointer disabled:opacity-60 self-end sm:self-auto"
             >
               <Send className="h-4 w-4" />
-              <span>Send Report</span>
+              <span>{submitting ? "Sending..." : "Send Report"}</span>
             </button>
           </div>
         </form>

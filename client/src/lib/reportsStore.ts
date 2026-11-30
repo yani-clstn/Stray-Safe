@@ -9,6 +9,7 @@ export type IssueCategory =
 
 export interface StationAlertItem {
   id: string;
+  dbId?: number;
   timestamp: string;
   severity: Severity;
   status: AlertState;
@@ -27,10 +28,32 @@ export interface StudentReportPayload {
   category: IssueCategory;
   areaDetail: string;
   description: string;
+  stationId?: string | null;
+}
+
+export interface BackendStudentReport {
+  id: number;
+  ticketCode: string;
+  stationId: string | null;
+  reporterName: string;
+  contactInfo: string | null;
+  category: IssueCategory;
+  areaDetail: string;
+  severity: Severity;
+  status: AlertState;
+  description: string;
+  archived: boolean;
+  createdAt: string;
 }
 
 export const REPORTS_STORAGE_KEY = "straysafe_reports_v1";
 export const REPORTS_UPDATED_EVENT = "straysafe:reports-updated";
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return API_BASE ? `${API_BASE}${path}` : path;
+}
 
 export const INITIAL_ALERTS: StationAlertItem[] = [
   {
@@ -95,15 +118,40 @@ function mapCategoryToSeverity(category: IssueCategory): Severity {
   }
 }
 
+export function mapBackendReportToAlert(report: BackendStudentReport): StationAlertItem {
+  const cleanReporter = report.reporterName?.trim() || "Anonymous Supporter";
+  const contactPart = report.contactInfo?.trim() ? ` · Contact: ${report.contactInfo.trim()}` : "";
+  const formattedTime = report.createdAt
+    ? new Date(report.createdAt).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "Just now";
+
+  return {
+    id: report.ticketCode || `RPT-${report.id}`,
+    dbId: report.id,
+    timestamp: formattedTime,
+    severity: report.severity,
+    status: report.status,
+    archived: Boolean(report.archived),
+    title: `${report.category} — ${report.areaDetail || "Campus Station"}`,
+    stationNode: `Student Report · ${report.areaDetail || "CvSU Imus"}`,
+    detail: `${report.description} (Reported by ${cleanReporter}${contactPart})`,
+    reporterName: cleanReporter,
+    contactInfo: report.contactInfo ?? undefined,
+    source: "student-report",
+  };
+}
+
 export function loadAlerts(): StationAlertItem[] {
   if (typeof window === "undefined") return INITIAL_ALERTS;
   try {
     const raw = window.localStorage.getItem(REPORTS_STORAGE_KEY);
     if (!raw) {
-      window.localStorage.setItem(
-        REPORTS_STORAGE_KEY,
-        JSON.stringify(INITIAL_ALERTS)
-      );
+      window.localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(INITIAL_ALERTS));
       return INITIAL_ALERTS;
     }
     const parsed = JSON.parse(raw);
@@ -127,9 +175,7 @@ export function saveAlerts(items: StationAlertItem[]): void {
   }
 }
 
-export function submitStudentReport(
-  payload: StudentReportPayload
-): StationAlertItem {
+export function submitStudentReport(payload: StudentReportPayload): StationAlertItem {
   const existing = loadAlerts();
   const ticketId = `RPT-${Math.floor(1000 + Math.random() * 9000)}`;
   const timeLabel = new Date().toLocaleTimeString([], {
@@ -157,4 +203,69 @@ export function submitStudentReport(
 
   saveAlerts([newAlert, ...existing]);
   return newAlert;
+}
+
+export async function submitStudentReportApi(
+  payload: StudentReportPayload,
+): Promise<StationAlertItem> {
+  const res = await fetch(apiUrl("/api/reports"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || "Failed to submit student report");
+  }
+
+  const created = (await res.json()) as BackendStudentReport;
+  const mapped = mapBackendReportToAlert(created);
+  saveAlerts([mapped, ...loadAlerts()]);
+  return mapped;
+}
+
+export async function fetchAdminStudentReports(options?: {
+  archived?: boolean;
+  status?: AlertState;
+  severity?: Severity;
+}): Promise<StationAlertItem[]> {
+  const params = new URLSearchParams();
+  if (options?.archived !== undefined) params.set("archived", String(options.archived));
+  if (options?.status) params.set("status", options.status);
+  if (options?.severity) params.set("severity", options.severity);
+
+  const query = params.toString();
+  const res = await fetch(apiUrl(`/api/admin/reports${query ? `?${query}` : ""}`), {
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || "Failed to load student reports");
+  }
+
+  const rows = (await res.json()) as BackendStudentReport[];
+  return rows.map(mapBackendReportToAlert);
+}
+
+export async function updateAdminStudentReport(
+  dbId: number,
+  updates: { severity?: Severity; status?: AlertState; archived?: boolean },
+): Promise<StationAlertItem> {
+  const res = await fetch(apiUrl(`/api/admin/reports/${dbId}`), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(updates),
+  });
+
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || "Failed to update student report");
+  }
+
+  const updated = (await res.json()) as BackendStudentReport;
+  return mapBackendReportToAlert(updated);
 }
