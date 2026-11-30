@@ -1,6 +1,25 @@
 import type { NextConfig } from "next";
 
-const apiOrigin = process.env.API_PROXY_ORIGIN ?? "http://localhost:3000";
+const proxyOrigin = process.env.API_PROXY_ORIGIN ?? "http://localhost:3000";
+const publicApiOrigin = process.env.NEXT_PUBLIC_API_URL ?? "";
+
+const connectSources = Array.from(
+  new Set(
+    ["'self'", proxyOrigin, publicApiOrigin, "https://api.openweathermap.org"].filter(Boolean),
+  ),
+).join(" ");
+
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  `connect-src ${connectSources}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -11,7 +30,31 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${apiOrigin}/api/:path*`,
+        destination: `${proxyOrigin}/api/:path*`,
+      },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains; preload",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: csp,
+          },
+        ],
       },
     ];
   },
