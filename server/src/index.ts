@@ -2,6 +2,8 @@ import dotenv from "dotenv";
 import path from "node:path";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Pool } from "pg";
@@ -23,9 +25,36 @@ if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET?.tr
 }
 
 const app = express();
+app.set("trust proxy", 1);
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: false, // Configured on Next.js frontend / edge; JSON API doesn't serve HTML
+  }),
+);
+
 const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:3001";
 app.use(cors({ origin: [clientOrigin, "http://localhost:3001"], credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 10, // max 10 login attempts per window per IP
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many authentication attempts. Please try again in 15 minutes." },
+});
+
+const apiLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  limit: 120, // max 120 requests per minute per IP
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please slow down and try again shortly." },
+});
+
+app.use("/api", apiLimiter);
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -159,7 +188,7 @@ app.get("/api/auth/session", asyncRoute(async (req, res) => {
 }));
 
 // Local smoke-test login. Production deployments must use the configured Google Better Auth handler.
-app.post("/api/auth/dev-login", (req, res) => {
+app.post("/api/auth/dev-login", authLimiter, (req, res) => {
   if (process.env.NODE_ENV === "production") {
     res.status(404).json({ error: "Development login is disabled" });
     return;
@@ -178,7 +207,7 @@ app.post("/api/auth/dev-login", (req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
+app.post("/api/admin/auth/login", authLimiter, asyncRoute(async (req, res) => {
   const parsed = z
     .object({
       email: z.string().email(),
@@ -195,7 +224,7 @@ app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
   const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "cvsu.edu.ph").toLowerCase();
 
   if (!email.endsWith(`@${allowedDomain}`)) {
-    res.status(403).json({ message: `Please use your authorized @${allowedDomain} administrator email.` });
+    res.status(403).json({ message: `Please use your authorized @${allowedDomain} coordinator email.` });
     return;
   }
 
@@ -212,13 +241,13 @@ app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
 
   const admin = result.rows[0];
   if (!admin || !admin.is_active) {
-    res.status(401).json({ message: "Invalid administrator credentials." });
+    res.status(401).json({ message: "Invalid coordinator credentials." });
     return;
   }
 
   const passwordMatches = await bcrypt.compare(parsed.data.password, admin.password_hash);
   if (!passwordMatches) {
-    res.status(401).json({ message: "Invalid administrator credentials." });
+    res.status(401).json({ message: "Invalid coordinator credentials." });
     return;
   }
 
