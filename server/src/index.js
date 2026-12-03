@@ -7,6 +7,8 @@ const dotenv_1 = __importDefault(require("dotenv"));
 const node_path_1 = __importDefault(require("node:path"));
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
+const helmet_1 = __importDefault(require("helmet"));
+const express_rate_limit_1 = require("express-rate-limit");
 const node_crypto_1 = __importDefault(require("node:crypto"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const pg_1 = require("pg");
@@ -18,9 +20,29 @@ if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET?.tr
     throw new Error("BETTER_AUTH_SECRET must be configured in production.");
 }
 const app = (0, express_1.default)();
+app.set("trust proxy", 1);
+app.use((0, helmet_1.default)({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: false, // Configured on Next.js frontend / edge; JSON API doesn't serve HTML
+}));
 const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:3001";
 app.use((0, cors_1.default)({ origin: [clientOrigin, "http://localhost:3001"], credentials: true }));
-app.use(express_1.default.json());
+app.use(express_1.default.json({ limit: "100kb" }));
+const authLimiter = (0, express_rate_limit_1.rateLimit)({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 10, // max 10 login attempts per window per IP
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many authentication attempts. Please try again in 15 minutes." },
+});
+const apiLimiter = (0, express_rate_limit_1.rateLimit)({
+    windowMs: 1 * 60 * 1000, // 1 minute
+    limit: 120, // max 120 requests per minute per IP
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many requests. Please slow down and try again shortly." },
+});
+app.use("/api", apiLimiter);
 const pool = new pg_1.Pool({
     connectionString: process.env.DATABASE_URL,
     ssl: process.env.NODE_ENV === "production" || process.env.DATABASE_URL?.includes("neon.tech")
@@ -43,6 +65,57 @@ const readingSchema = zod_1.z.object({
     solarVoltage: zod_1.z.number().nonnegative(),
     batteryPercentage: zod_1.z.number().min(0).max(100),
     motionEvent: zod_1.z.boolean().optional().default(false),
+});
+const reportSeveritySchema = zod_1.z.enum(["critical", "warning", "info"]);
+const reportStatusSchema = zod_1.z.enum(["open", "acknowledged", "resolved"]);
+const reportCategorySchema = zod_1.z.enum([
+    "Empty / Jammed Feeder",
+    "Water Bowl / Pump Issue",
+    "Power / Solar / Sensor Alert",
+    "Stray Animal Care / Safety",
+]);
+const createStudentReportSchema = zod_1.z.object({
+    reporterName: zod_1.z.string().trim().max(120).optional(),
+    contactInfo: zod_1.z.string().trim().max(160).optional(),
+    category: reportCategorySchema,
+    areaDetail: zod_1.z.string().trim().min(1).max(160),
+    description: zod_1.z.string().trim().min(3).max(2000),
+    stationId: stationIdSchema.nullable().optional(),
+});
+const updateStudentReportSchema = zod_1.z.object({
+    severity: reportSeveritySchema.optional(),
+    status: reportStatusSchema.optional(),
+    archived: zod_1.z.boolean().optional(),
+});
+const updateAdminProfileSchema = zod_1.z.object({
+    name: zod_1.z.string().trim().min(1, "Name is required").max(120, "Name is too long"),
+});
+const changePasswordSchema = zod_1.z.object({
+    currentPassword: zod_1.z.string().min(1, "Current password is required"),
+    newPassword: zod_1.z.string().min(8, "New password must be at least 8 characters").max(128),
+});
+const contributionTypeSchema = zod_1.z.enum(["supplies", "food", "water", "pledge"]);
+const pledgeStatusSchema = zod_1.z.enum(["pending", "received", "verified", "restocked"]);
+const createContributionSchema = zod_1.z.object({
+    contributorName: zod_1.z.string().trim().max(120).optional(),
+    contributorContact: zod_1.z.string().trim().max(160).optional(),
+    orgOrCourse: zod_1.z.string().trim().max(120).optional(),
+    contributionType: contributionTypeSchema.optional().default("supplies"),
+    itemType: zod_1.z.string().trim().min(1).max(120).optional(),
+    brandName: zod_1.z.string().trim().min(1).max(120).optional(),
+    quantityLabel: zod_1.z.string().trim().min(1).max(120).optional(),
+    quantityKg: zod_1.z.number().nonnegative().max(10000).nullable().optional(),
+    dropOffDate: zod_1.z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dropOffWindow: zod_1.z.string().trim().max(160).optional(),
+    itemOrAmount: zod_1.z.string().trim().min(1).max(160).optional(),
+    stationId: stationIdSchema.nullable().optional(),
+    notes: zod_1.z.string().trim().max(1000).optional(),
+}).refine((data) => Boolean(data.quantityLabel?.trim() || data.itemOrAmount?.trim()), {
+    message: "Contribution item or quantity is required",
+});
+const updateContributionSchema = zod_1.z.object({
+    status: pledgeStatusSchema.optional(),
+    published: zod_1.z.boolean().optional(),
 });
 function asyncRoute(handler) {
     return (req, res, next) => handler(req, res).catch(next);
@@ -98,6 +171,17 @@ async function createAlertIfNeeded(stationId, type, message) {
        WHERE station_id = $1 AND type = $2 AND resolved = false
      )`, [stationId, type, message]);
 }
+function defaultSeverityForCategory(category) {
+    switch (category) {
+        case "Stray Animal Care / Safety":
+        case "Power / Solar / Sensor Alert":
+            return "critical";
+        case "Empty / Jammed Feeder":
+        case "Water Bowl / Pump Issue":
+        default:
+            return "warning";
+    }
+}
 app.get("/api/auth/session", asyncRoute(async (req, res) => {
     const session = (0, auth_js_1.getSession)(req);
     if (!session) {
@@ -120,7 +204,7 @@ app.get("/api/auth/session", asyncRoute(async (req, res) => {
     });
 }));
 // Local smoke-test login. Production deployments must use the configured Google Better Auth handler.
-app.post("/api/auth/dev-login", (req, res) => {
+app.post("/api/auth/dev-login", authLimiter, (req, res) => {
     if (process.env.NODE_ENV === "production") {
         res.status(404).json({ error: "Development login is disabled" });
         return;
@@ -138,7 +222,7 @@ app.post("/api/auth/dev-login", (req, res) => {
     (0, auth_js_1.setSession)(res, email);
     res.json({ ok: true });
 });
-app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
+app.post("/api/admin/auth/login", authLimiter, asyncRoute(async (req, res) => {
     const parsed = zod_1.z
         .object({
         email: zod_1.z.string().email(),
@@ -152,18 +236,18 @@ app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
     const email = parsed.data.email.trim().toLowerCase();
     const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "cvsu.edu.ph").toLowerCase();
     if (!email.endsWith(`@${allowedDomain}`)) {
-        res.status(403).json({ message: `Please use your authorized @${allowedDomain} administrator email.` });
+        res.status(403).json({ message: `Please use your authorized @${allowedDomain} coordinator email.` });
         return;
     }
     const result = await pool.query("SELECT id, name, email, password_hash, is_active FROM admins WHERE email = $1 LIMIT 1", [email]);
     const admin = result.rows[0];
     if (!admin || !admin.is_active) {
-        res.status(401).json({ message: "Invalid administrator credentials." });
+        res.status(401).json({ message: "Invalid coordinator credentials." });
         return;
     }
     const passwordMatches = await bcryptjs_1.default.compare(parsed.data.password, admin.password_hash);
     if (!passwordMatches) {
-        res.status(401).json({ message: "Invalid administrator credentials." });
+        res.status(401).json({ message: "Invalid coordinator credentials." });
         return;
     }
     (0, auth_js_1.setSession)(res, admin.email);
@@ -172,6 +256,32 @@ app.post("/api/admin/auth/login", asyncRoute(async (req, res) => {
         ok: true,
         admin: { id: admin.id, name: admin.name, email: admin.email },
     });
+}));
+app.post("/api/admin/auth/change-password", auth_js_1.requireAdmin, asyncRoute(async (req, res) => {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({
+            error: parsed.error.issues[0]?.message ?? "Invalid password update payload",
+            message: parsed.error.issues[0]?.message ?? "Invalid password update payload",
+        });
+        return;
+    }
+    const email = res.locals.admin.email;
+    const result = await pool.query("SELECT id, password_hash FROM admins WHERE email = $1 AND is_active = true LIMIT 1", [email]);
+    const admin = result.rows[0];
+    if (!admin) {
+        res.status(404).json({ error: "Active admin account not found", message: "Active admin account not found" });
+        return;
+    }
+    const currentMatches = await bcryptjs_1.default.compare(parsed.data.currentPassword, admin.password_hash);
+    if (!currentMatches) {
+        res.status(401).json({ error: "Current password is incorrect.", message: "Current password is incorrect." });
+        return;
+    }
+    const nextHash = await bcryptjs_1.default.hash(parsed.data.newPassword, 10);
+    await pool.query("UPDATE admins SET password_hash = $1 WHERE id = $2", [nextHash, admin.id]);
+    await audit(email, "admin.password_change", null, { adminId: admin.id });
+    res.json({ ok: true });
 }));
 app.post("/api/readings", asyncRoute(async (req, res) => {
     const parsed = readingSchema.safeParse(req.body);
@@ -216,6 +326,236 @@ app.post("/api/readings", asyncRoute(async (req, res) => {
     }
     await Promise.all(alertsToCreate);
     res.status(201).json({ ok: true });
+}));
+app.post("/api/reports", asyncRoute(async (req, res) => {
+    const parsed = createStudentReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid report submission" });
+        return;
+    }
+    const stationId = parsed.data.stationId || null;
+    if (stationId) {
+        const stationExists = await pool.query("SELECT id FROM stations WHERE id = $1", [stationId]);
+        if (!stationExists.rowCount) {
+            res.status(400).json({ error: "Station not found" });
+            return;
+        }
+    }
+    const reporterName = parsed.data.reporterName?.trim() || "Anonymous Supporter";
+    const contactInfo = parsed.data.contactInfo?.trim() || null;
+    const severity = defaultSeverityForCategory(parsed.data.category);
+    const ticketCode = `RPT-${node_crypto_1.default.randomInt(1000, 10000)}`;
+    const inserted = await pool.query(`INSERT INTO student_reports
+      (ticket_code, station_id, reporter_name, contact_info, category, area_detail, severity, status, description)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8)
+     RETURNING
+       id,
+       ticket_code AS "ticketCode",
+       station_id AS "stationId",
+       reporter_name AS "reporterName",
+       contact_info AS "contactInfo",
+       category,
+       area_detail AS "areaDetail",
+       severity,
+       status,
+       description,
+       archived,
+       archived_at AS "archivedAt",
+       archived_by AS "archivedBy",
+       resolved_at AS "resolvedAt",
+       resolved_by AS "resolvedBy",
+       created_at AS "createdAt",
+       updated_at AS "updatedAt"`, [
+        ticketCode,
+        stationId,
+        reporterName,
+        contactInfo,
+        parsed.data.category,
+        parsed.data.areaDetail,
+        severity,
+        parsed.data.description,
+    ]);
+    res.status(201).json(inserted.rows[0]);
+}));
+app.post("/api/contributions", asyncRoute(async (req, res) => {
+    const parsed = createContributionSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({
+            error: parsed.error.issues[0]?.message ?? "Invalid contribution payload",
+        });
+        return;
+    }
+    const stationId = parsed.data.stationId || null;
+    if (stationId) {
+        const stationExists = await pool.query("SELECT id FROM stations WHERE id = $1", [stationId]);
+        if (!stationExists.rowCount) {
+            res.status(400).json({ error: "Station not found" });
+            return;
+        }
+    }
+    const contributorName = parsed.data.contributorName?.trim() || "Anonymous Supporter";
+    const contributorContact = parsed.data.contributorContact?.trim() || null;
+    const orgOrCourse = parsed.data.orgOrCourse?.trim() || "Campus Supporter";
+    const itemType = parsed.data.itemType?.trim() || "Dry Cat Kibble";
+    const brandName = parsed.data.brandName?.trim() || "Campus Station Supply";
+    const quantityLabel = (parsed.data.quantityLabel || parsed.data.itemOrAmount || "").trim();
+    const dropOffDate = parsed.data.dropOffDate || new Date().toISOString().slice(0, 10);
+    const dropOffWindow = parsed.data.dropOffWindow?.trim() || dropOffDate;
+    const notes = parsed.data.notes?.trim() || null;
+    const inserted = await pool.query(`INSERT INTO contributions
+      (contributor_name, contributor_contact, org_or_course, contribution_type, item_type, brand_name, quantity_label, quantity_kg, drop_off_date, drop_off_window, station_id, notes, status, published)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, 'pending', false)
+     RETURNING
+       id,
+       contributor_name AS "contributorName",
+       org_or_course AS "orgOrCourse",
+       contribution_type AS "contributionType",
+       item_type AS "itemType",
+       brand_name AS "brandName",
+       quantity_label AS "quantityLabel",
+       quantity_kg AS "quantityKg",
+       drop_off_date AS "dropOffDate",
+       drop_off_window AS "dropOffWindow",
+       station_id AS "stationId",
+       notes,
+       status,
+       published,
+       published_at AS "publishedAt",
+       verified_by AS "verifiedBy",
+       verified_at AS "verifiedAt",
+       created_at AS "createdAt"`, [
+        contributorName,
+        contributorContact,
+        orgOrCourse,
+        parsed.data.contributionType,
+        itemType,
+        brandName,
+        quantityLabel,
+        parsed.data.quantityKg ?? null,
+        dropOffDate,
+        dropOffWindow,
+        stationId,
+        notes,
+    ]);
+    res.status(201).json(inserted.rows[0]);
+}));
+// Public endpoint: only returns admin-published contributions without private contact details
+app.get("/api/contributions", asyncRoute(async (_req, res) => {
+    const result = await pool.query(`SELECT
+       id,
+       contributor_name AS "contributorName",
+       org_or_course AS "orgOrCourse",
+       contribution_type AS "contributionType",
+       item_type AS "itemType",
+       brand_name AS "brandName",
+       quantity_label AS "quantityLabel",
+       quantity_kg AS "quantityKg",
+       drop_off_date AS "dropOffDate",
+       drop_off_window AS "dropOffWindow",
+       station_id AS "stationId",
+       notes,
+       status,
+       published,
+       published_at AS "publishedAt",
+       created_at AS "createdAt"
+     FROM contributions
+     WHERE published = true
+     ORDER BY COALESCE(published_at, created_at) DESC, created_at DESC
+     LIMIT 200`);
+    res.json(result.rows);
+}));
+app.get("/api/admin/contributions", auth_js_1.requireAdmin, asyncRoute(async (req, res) => {
+    const status = typeof req.query.status === "string" && pledgeStatusSchema.safeParse(req.query.status).success
+        ? req.query.status
+        : null;
+    const result = await pool.query(`SELECT
+       id,
+       contributor_name AS "contributorName",
+       contributor_contact AS "contributorContact",
+       org_or_course AS "orgOrCourse",
+       contribution_type AS "contributionType",
+       item_type AS "itemType",
+       brand_name AS "brandName",
+       quantity_label AS "quantityLabel",
+       quantity_kg AS "quantityKg",
+       drop_off_date AS "dropOffDate",
+       drop_off_window AS "dropOffWindow",
+       station_id AS "stationId",
+       notes,
+       status,
+       published,
+       published_at AS "publishedAt",
+       verified_by AS "verifiedBy",
+       verified_at AS "verifiedAt",
+       created_at AS "createdAt"
+     FROM contributions
+     WHERE ($1::text IS NULL OR status = $1)
+     ORDER BY created_at DESC
+     LIMIT 200`, [status]);
+    res.json(result.rows);
+}));
+app.patch("/api/admin/contributions/:id", auth_js_1.requireAdmin, asyncRoute(async (req, res) => {
+    const contributionId = zod_1.z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!contributionId.success) {
+        res.status(400).json({ error: "Invalid contribution id" });
+        return;
+    }
+    const parsed = updateContributionSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({ error: "Invalid contribution update payload" });
+        return;
+    }
+    const adminEmail = res.locals.admin.email;
+    const nextStatus = parsed.data.status ?? null;
+    const nextPublished = parsed.data.published ?? null;
+    const updated = await pool.query(`UPDATE contributions
+     SET
+       status = COALESCE($1, status),
+       published = COALESCE($2, published),
+       published_at = CASE
+         WHEN $2 = true THEN COALESCE(published_at, now())
+         WHEN $2 = false THEN NULL
+         ELSE published_at
+       END,
+       verified_by = CASE
+         WHEN $1 IN ('received', 'verified', 'restocked') THEN $3
+         ELSE verified_by
+       END,
+       verified_at = CASE
+         WHEN $1 IN ('received', 'verified', 'restocked') THEN COALESCE(verified_at, now())
+         ELSE verified_at
+       END,
+       updated_at = now()
+     WHERE id = $4
+     RETURNING
+       id,
+       contributor_name AS "contributorName",
+       contributor_contact AS "contributorContact",
+       org_or_course AS "orgOrCourse",
+       contribution_type AS "contributionType",
+       item_type AS "itemType",
+       brand_name AS "brandName",
+       quantity_label AS "quantityLabel",
+       quantity_kg AS "quantityKg",
+       drop_off_date AS "dropOffDate",
+       drop_off_window AS "dropOffWindow",
+       station_id AS "stationId",
+       notes,
+       status,
+       published,
+       published_at AS "publishedAt",
+       verified_by AS "verifiedBy",
+       verified_at AS "verifiedAt",
+       created_at AS "createdAt"`, [nextStatus, nextPublished, adminEmail, contributionId.data]);
+    if (!updated.rowCount) {
+        res.status(404).json({ error: "Contribution not found" });
+        return;
+    }
+    await audit(adminEmail, "contribution.update", updated.rows[0].stationId ?? null, {
+        contributionId: contributionId.data,
+        updates: parsed.data,
+    });
+    res.json(updated.rows[0]);
 }));
 app.get("/api/stations", asyncRoute(async (_req, res) => {
     const result = await pool.query("SELECT id, name, location, created_at AS \"createdAt\" FROM stations ORDER BY name");
@@ -313,6 +653,50 @@ app.get("/api/admin/overview", auth_js_1.requireAdmin, asyncRoute(async (_req, r
      ORDER BY s.name`);
     res.json(result.rows);
 }));
+app.get("/api/admin/profile", auth_js_1.requireAdmin, asyncRoute(async (_req, res) => {
+    const email = res.locals.admin.email;
+    const result = await pool.query("SELECT id, name, email, is_active FROM admins WHERE email = $1 LIMIT 1", [email]);
+    const row = result.rows[0];
+    if (!row) {
+        res.status(404).json({ error: "Admin profile not found" });
+        return;
+    }
+    res.json({
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        isActive: row.is_active,
+    });
+}));
+app.patch("/api/admin/profile", auth_js_1.requireAdmin, asyncRoute(async (req, res) => {
+    const parsed = updateAdminProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({
+            error: parsed.error.issues[0]?.message ?? "Invalid profile payload",
+        });
+        return;
+    }
+    const email = res.locals.admin.email;
+    const updated = await pool.query(`UPDATE admins
+     SET name = $1
+     WHERE email = $2 AND is_active = true
+     RETURNING id, name, email, is_active`, [parsed.data.name, email]);
+    const row = updated.rows[0];
+    if (!row) {
+        res.status(404).json({ error: "Active admin profile not found" });
+        return;
+    }
+    await audit(email, "admin.profile.update", null, {
+        adminId: row.id,
+        name: row.name,
+    });
+    res.json({
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        isActive: row.is_active,
+    });
+}));
 app.get("/api/admin/stations/:id/history", auth_js_1.requireAdmin, validateStation, asyncRoute(async (req, res) => {
     const page = Math.max(1, Number(req.query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 25)));
@@ -329,6 +713,113 @@ app.get("/api/admin/alerts", auth_js_1.requireAdmin, asyncRoute(async (req, res)
      FROM alerts WHERE ($1::boolean IS NULL OR resolved = $1) AND ($2::text IS NULL OR type = $2)
      ORDER BY created_at DESC LIMIT 100`, [resolved, type]);
     res.json(result.rows);
+}));
+app.get("/api/admin/reports", auth_js_1.requireAdmin, asyncRoute(async (req, res) => {
+    const archived = req.query.archived === "true";
+    const status = typeof req.query.status === "string" && reportStatusSchema.safeParse(req.query.status).success
+        ? req.query.status
+        : null;
+    const severity = typeof req.query.severity === "string" && reportSeveritySchema.safeParse(req.query.severity).success
+        ? req.query.severity
+        : null;
+    const result = await pool.query(`SELECT
+       id,
+       ticket_code AS "ticketCode",
+       station_id AS "stationId",
+       reporter_name AS "reporterName",
+       contact_info AS "contactInfo",
+       category,
+       area_detail AS "areaDetail",
+       severity,
+       status,
+       description,
+       archived,
+       archived_at AS "archivedAt",
+       archived_by AS "archivedBy",
+       resolved_at AS "resolvedAt",
+       resolved_by AS "resolvedBy",
+       created_at AS "createdAt",
+       updated_at AS "updatedAt"
+     FROM student_reports
+     WHERE archived = $1
+       AND ($2::text IS NULL OR status = $2)
+       AND ($3::text IS NULL OR severity = $3)
+     ORDER BY created_at DESC
+     LIMIT 200`, [archived, status, severity]);
+    res.json(result.rows);
+}));
+app.patch("/api/admin/reports/:id", auth_js_1.requireAdmin, asyncRoute(async (req, res) => {
+    const reportId = zod_1.z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!reportId.success) {
+        res.status(400).json({ error: "Invalid report id" });
+        return;
+    }
+    const parsed = updateStudentReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({ error: "Invalid report update payload" });
+        return;
+    }
+    const adminEmail = res.locals.admin.email;
+    const updated = await pool.query(`UPDATE student_reports
+     SET
+       severity = COALESCE($1, severity),
+       status = COALESCE($2, status),
+       archived = COALESCE($3, archived),
+       archived_at = CASE
+         WHEN $3 = true THEN now()
+         WHEN $3 = false THEN NULL
+         ELSE archived_at
+       END,
+       archived_by = CASE
+         WHEN $3 = true THEN $4
+         WHEN $3 = false THEN NULL
+         ELSE archived_by
+       END,
+       resolved_at = CASE
+         WHEN $2 = 'resolved' THEN COALESCE(resolved_at, now())
+         WHEN $2 IS NOT NULL AND $2 <> 'resolved' THEN NULL
+         ELSE resolved_at
+       END,
+       resolved_by = CASE
+         WHEN $2 = 'resolved' THEN COALESCE(resolved_by, $4)
+         WHEN $2 IS NOT NULL AND $2 <> 'resolved' THEN NULL
+         ELSE resolved_by
+       END,
+       updated_at = now()
+     WHERE id = $5
+     RETURNING
+       id,
+       ticket_code AS "ticketCode",
+       station_id AS "stationId",
+       reporter_name AS "reporterName",
+       contact_info AS "contactInfo",
+       category,
+       area_detail AS "areaDetail",
+       severity,
+       status,
+       description,
+       archived,
+       archived_at AS "archivedAt",
+       archived_by AS "archivedBy",
+       resolved_at AS "resolvedAt",
+       resolved_by AS "resolvedBy",
+       created_at AS "createdAt",
+       updated_at AS "updatedAt"`, [
+        parsed.data.severity ?? null,
+        parsed.data.status ?? null,
+        parsed.data.archived ?? null,
+        adminEmail,
+        reportId.data,
+    ]);
+    if (!updated.rowCount) {
+        res.status(404).json({ error: "Report not found" });
+        return;
+    }
+    await audit(adminEmail, "student_report.update", updated.rows[0].stationId ?? null, {
+        reportId: reportId.data,
+        updates: parsed.data,
+    });
+    res.json(updated.rows[0]);
 }));
 app.post("/api/admin/stations/:id/commands", auth_js_1.requireAdmin, validateStation, asyncRoute(async (req, res) => {
     const parsed = commandSchema.safeParse(req.body);
