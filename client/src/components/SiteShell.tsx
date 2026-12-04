@@ -61,7 +61,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                 Cavite State University - Imus City Campus
               </p>
               <Link
-                href="/report-problem"
+                href="./dashboard/report"
                 className="mt-2.5 inline-block rounded-full border border-[#756BAA]/30 bg-[#FFFFEA] px-3.5 py-1 text-[11px] font-medium text-[#243024] hover:bg-[#C2D198]/35 transition"
               >
                 Report a Problem

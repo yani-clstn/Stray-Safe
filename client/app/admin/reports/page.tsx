@@ -1,29 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
-  AlertTriangle,
   Archive,
-  ArchiveRestore,
   CheckCircle2,
   Download,
-  Info,
+  Eye,
+  RefreshCw,
+  RotateCcw,
   Search,
-  ShieldAlert,
-  Sliders,
 } from "lucide-react";
-import {
-  type AlertState,
-  type Severity,
-  type StationAlertItem,
-  fetchAdminStudentReports,
-  loadAlerts,
-  REPORTS_UPDATED_EVENT,
-  saveAlerts,
-  updateAdminStudentReport,
-} from "@/lib/reportsStore";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -37,501 +26,651 @@ const syne = Syne({
   variable: "--font-syne",
 });
 
-type StatusTab = "all" | AlertState | "archived";
+type ReportSeverity = "critical" | "warning" | "info";
+type ReportStatus = "open" | "acknowledged" | "resolved";
+type SeverityFilter = "all" | ReportSeverity;
+type StatusFilter = "all" | ReportStatus;
+type DateFilter = "all" | "today" | "7d" | "30d";
 
-function mergeAlertsWithDbReports(
-  localItems: StationAlertItem[],
-  dbReports: StationAlertItem[]
-): StationAlertItem[] {
-  const nonReportLocal = localItems.filter(
-    (item) => item.source !== "student-report"
-  );
-  const byId = new Map<string, StationAlertItem>();
-  for (const item of [...dbReports, ...nonReportLocal]) {
-    byId.set(item.id, item);
+interface StudentReportRecord {
+  id: number;
+  ticketCode: string;
+  stationId: string | null;
+  reporterName: string;
+  contactInfo?: string | null;
+  category: string;
+  areaDetail: string;
+  severity: ReportSeverity;
+  status: ReportStatus;
+  description: string;
+  archived: boolean;
+  createdAt: string;
+}
+
+function formatDateLabel(raw: string | null | undefined): string {
+  if (!raw) return "—";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatTimeAgo(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const diffMs = Math.max(0, Date.now() - parsed.getTime());
+  const diffMins = Math.floor(diffMs / (1000 * 60));
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "1d ago";
+  return `${diffDays}d ago`;
+}
+
+function severityBadgeClasses(severity: ReportSeverity): string {
+  switch (severity) {
+    case "critical":
+      return "bg-red-100 text-red-700";
+    case "warning":
+      return "bg-[#C0AAEA]/35 text-[#756BAA]";
+    case "info":
+    default:
+      return "bg-[#C2D198]/45 text-[#243024]";
   }
-  return Array.from(byId.values());
+}
+
+function statusBadgeClasses(status: ReportStatus): string {
+  switch (status) {
+    case "resolved":
+      return "bg-[#608460]/15 text-[#608460]";
+    case "acknowledged":
+      return "bg-[#C0AAEA]/25 text-[#756BAA]";
+    case "open":
+    default:
+      return "bg-amber-100 text-amber-800";
+  }
 }
 
 export default function AdminReportsPage() {
-  const [alerts, setAlerts] = useState<StationAlertItem[]>(() => loadAlerts());
-  const [severityFilter, setSeverityFilter] = useState<"all" | Severity>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusTab>("all");
+  const [activeReports, setActiveReports] = useState<StudentReportRecord[]>([]);
+  const [archivedReports, setArchivedReports] = useState<StudentReportRecord[]>([]);
+  const [viewArchived, setViewArchived] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
+
+  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [exportNotice, setExportNotice] = useState<string | null>(null);
-  const [syncError, setSyncError] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const syncFromStoreAndApi = useCallback(async () => {
-    const localItems = loadAlerts();
-    setAlerts(localItems);
-
+  const loadReports = useCallback(async (isManualRefresh = false) => {
+    if (isManualRefresh) setRefreshing(true);
+    setErrorMessage(null);
     try {
-      const [activeReports, archivedReports] = await Promise.all([
-        fetchAdminStudentReports({ archived: false }),
-        fetchAdminStudentReports({ archived: true }),
+      const [activeRes, archivedRes] = await Promise.all([
+        fetch(`${API_BASE}/api/admin/reports?archived=false`, {
+          credentials: "include",
+        }),
+        fetch(`${API_BASE}/api/admin/reports?archived=true`, {
+          credentials: "include",
+        }),
       ]);
-      const merged = mergeAlertsWithDbReports(localItems, [
-        ...activeReports,
-        ...archivedReports,
-      ]);
-      setAlerts(merged);
-      setSyncError(null);
+
+      const activeData = await activeRes.json().catch(() => ({}));
+      const archivedData = await archivedRes.json().catch(() => ({}));
+
+      if (!activeRes.ok) {
+        throw new Error(activeData?.error || activeData?.message || "Failed to load reports.");
+      }
+      if (!archivedRes.ok) {
+        throw new Error(
+          archivedData?.error || archivedData?.message || "Failed to load archived reports."
+        );
+      }
+
+      setActiveReports(Array.isArray(activeData) ? activeData : []);
+      setArchivedReports(Array.isArray(archivedData) ? archivedData : []);
     } catch (err) {
-      setSyncError(
-        err instanceof Error
-          ? err.message
-          : "Showing cached items; live database sync unavailable."
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not load reports from server."
       );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    void syncFromStoreAndApi();
+    void loadReports();
+  }, [loadReports]);
 
-    const handleLocalEvent = () => {
-      void syncFromStoreAndApi();
-    };
+  const currentSourceList = viewArchived ? archivedReports : activeReports;
 
-    window.addEventListener(REPORTS_UPDATED_EVENT, handleLocalEvent);
-    window.addEventListener("storage", handleLocalEvent);
-
-    return () => {
-      window.removeEventListener(REPORTS_UPDATED_EVENT, handleLocalEvent);
-      window.removeEventListener("storage", handleLocalEvent);
-    };
-  }, [syncFromStoreAndApi]);
-
-  const stats = useMemo(() => {
-    const activeItems = alerts.filter((a) => !a.archived);
-    const openCount = activeItems.filter((a) => a.status === "open").length;
-    const criticalCount = activeItems.filter(
-      (a) => a.severity === "critical" && a.status !== "resolved"
+  const counts = useMemo(() => {
+    const totalLogs = activeReports.length;
+    const openAlerts = activeReports.filter((r) => r.status === "open").length;
+    const activeCritical = activeReports.filter(
+      (r) => r.severity === "critical" && r.status !== "resolved"
     ).length;
-    const resolvedCount = activeItems.filter(
-      (a) => a.status === "resolved"
-    ).length;
-    return {
-      total: activeItems.length,
-      openCount,
-      criticalCount,
-      resolvedCount,
-    };
-  }, [alerts]);
+    const resolved = activeReports.filter((r) => r.status === "resolved").length;
+    const archivedCount = archivedReports.length;
+    return { totalLogs, openAlerts, activeCritical, resolved, archivedCount };
+  }, [activeReports, archivedReports]);
 
-  const archivedCount = useMemo(
-    () => alerts.filter((a) => Boolean(a.archived)).length,
-    [alerts]
-  );
+  const filteredReports = useMemo(() => {
+    const now = Date.now();
+    const q = searchQuery.trim().toLowerCase();
 
-  const filteredAlerts = useMemo(() => {
-    return alerts.filter((item) => {
-      const isArchived = Boolean(item.archived);
+    return currentSourceList.filter((item) => {
+      if (severityFilter !== "all" && item.severity !== severityFilter) {
+        return false;
+      }
+      if (statusFilter !== "all" && item.status !== statusFilter) {
+        return false;
+      }
 
-      if (statusFilter === "archived") {
-        if (!isArchived) return false;
-      } else {
-        if (isArchived) return false;
-        if (statusFilter !== "all" && item.status !== statusFilter) {
-          return false;
+      if (dateFilter !== "all" && item.createdAt) {
+        const createdMs = new Date(item.createdAt).getTime();
+        if (!Number.isNaN(createdMs)) {
+          const dayMs = 1000 * 60 * 60 * 24;
+          if (dateFilter === "today" && now - createdMs > dayMs) return false;
+          if (dateFilter === "7d" && now - createdMs > 7 * dayMs) return false;
+          if (dateFilter === "30d" && now - createdMs > 30 * dayMs) return false;
         }
       }
 
-      const matchesSev =
-        severityFilter === "all" ? true : item.severity === severityFilter;
-      if (!matchesSev) return false;
-
-      const q = searchQuery.trim().toLowerCase();
       if (!q) return true;
-
       return (
-        item.title.toLowerCase().includes(q) ||
-        item.stationNode.toLowerCase().includes(q) ||
-        item.detail.toLowerCase().includes(q) ||
-        item.id.toLowerCase().includes(q)
+        item.ticketCode.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.areaDetail.toLowerCase().includes(q) ||
+        item.reporterName.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        (item.stationId ?? "").toLowerCase().includes(q)
       );
     });
-  }, [alerts, severityFilter, statusFilter, searchQuery]);
+  }, [currentSourceList, severityFilter, statusFilter, dateFilter, searchQuery]);
 
-  const applyItemPatch = async (
-    id: string,
-    patch: { status?: AlertState; severity?: Severity; archived?: boolean }
-  ) => {
-    const target = alerts.find((item) => item.id === id);
-    if (!target) return;
+  const allVisibleSelected =
+    filteredReports.length > 0 &&
+    filteredReports.every((item) => selectedIds.includes(item.id));
 
-    const optimistic = alerts.map((item) =>
-      item.id === id ? { ...item, ...patch } : item
-    );
-    setAlerts(optimistic);
-    saveAlerts(
-      optimistic.filter((item) => item.source !== "student-report" || !item.dbId)
-    );
-
-    if (target.dbId !== undefined) {
-      try {
-        const updated = await updateAdminStudentReport(target.dbId, patch);
-        setAlerts((prev) =>
-          prev.map((item) => (item.id === id ? updated : item))
-        );
-        setSyncError(null);
-      } catch (err) {
-        setSyncError(
-          err instanceof Error
-            ? err.message
-            : "Failed to save report update to database."
-        );
-        void syncFromStoreAndApi();
-      }
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(filteredReports.map((item) => item.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...filteredReports.map((item) => item.id)]);
+      setSelectedIds(Array.from(merged));
     }
   };
 
-  const updateAlertStatus = (id: string, nextStatus: AlertState) => {
-    void applyItemPatch(id, { status: nextStatus });
+  const toggleSelectRow = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
-  const updateAlertSeverity = (id: string, nextSeverity: Severity) => {
-    void applyItemPatch(id, { severity: nextSeverity });
-  };
+  const patchReport = async (
+    id: number,
+    updates: { severity?: ReportSeverity; status?: ReportStatus; archived?: boolean }
+  ) => {
+    setUpdatingId(id);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/reports/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(updates),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || data?.message || "Failed to update report.");
+      }
 
-  const toggleArchiveAlert = (id: string, archived: boolean) => {
-    void applyItemPatch(id, { archived });
+      const updated: StudentReportRecord = data;
+      setActiveReports((prev) => {
+        const without = prev.filter((item) => item.id !== id);
+        return updated.archived ? without : [updated, ...without];
+      });
+      setArchivedReports((prev) => {
+        const without = prev.filter((item) => item.id !== id);
+        return updated.archived ? [updated, ...without] : without;
+      });
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not update report."
+      );
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   const handleExportCsv = () => {
+    const rowsToExport =
+      selectedIds.length > 0
+        ? filteredReports.filter((r) => selectedIds.includes(r.id))
+        : filteredReports;
+
     const headers = [
-      "ID",
-      "Timestamp",
+      "Ticket Code",
+      "Category",
+      "Area Detail",
+      "Station ID",
+      "Reporter",
       "Severity",
       "Status",
       "Archived",
-      "Title",
-      "Node",
-      "Detail",
+      "Description",
+      "Submitted At",
     ];
-    const rows = filteredAlerts.map((a) =>
-      [
-        a.id,
-        a.timestamp,
-        a.severity,
-        a.status,
-        a.archived ? "yes" : "no",
-        a.title,
-        a.stationNode,
-        a.detail,
-      ]
-        .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
-        .join(",")
-    );
-    const csvContent = [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? "");
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const lines = [
+      headers.map(escapeCsv).join(","),
+      ...rowsToExport.map((r) =>
+        [
+          r.ticketCode,
+          r.category,
+          r.areaDetail,
+          r.stationId ?? "",
+          r.reporterName,
+          r.severity,
+          r.status,
+          r.archived ? "true" : "false",
+          r.description,
+          r.createdAt,
+        ]
+          .map(escapeCsv)
+          .join(",")
+      ),
+    ];
+
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "stray-safe-alerts-report.csv";
+    link.download = `stray-safe-reports-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    setExportNotice(`Exported ${filteredAlerts.length} alert record(s) to CSV.`);
-    window.setTimeout(() => setExportNotice(null), 3500);
   };
 
   return (
     <div
       className={`${greatVibes.variable} ${syne.variable} min-w-0 flex-1 px-5 sm:px-8 py-6 sm:py-8 space-y-6 text-[#243024]`}
     >
-      {/* Header */}
+      {/* Header + Export CSV */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#608460]">
-            Hi there,{" "}
-            <span className="font-[family-name:var(--font-great-vibes)] text-3xl sm:text-4xl font-normal text-[#756BAA]">
-              Althea!
-            </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#243024]">
+            Reports &amp; Alerts
           </h1>
-          <p className="text-xs sm:text-sm text-[#4F5E4F] mt-0.5">
-            Monitor station alerts, triage sensor notices, and export incident
-            reports.
+          <p className="text-xs sm:text-sm text-[#4F5E4F] mt-1">
+            Monitor station alerts, triage student reports, and export incident logs.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#608460] hover:bg-[#527252] px-4 py-2 text-xs font-bold text-[#FFFFEA] shadow-2xs transition cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export CSV</span>
-          </button>
-
-          <Link
-            href="/admin/telemetry"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#756BAA]/25 bg-white/85 hover:bg-[#C0AAEA]/15 px-3.5 py-2 text-xs font-bold text-[#756BAA] transition"
-          >
-            <Sliders className="h-3.5 w-3.5" />
-            <span>Telemetry Controls</span>
-          </Link>
-        </div>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex items-center justify-center gap-2 self-start sm:self-auto rounded-xl bg-[#608460] hover:bg-[#527252] px-4 py-2.5 text-xs font-bold text-[#FFFFEA] shadow-2xs transition cursor-pointer"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span>Export CSV</span>
+        </button>
       </header>
 
-      {exportNotice && (
-        <div className="rounded-2xl border border-[#608460]/30 bg-[#C2D198]/35 px-4 py-2.5 text-xs font-bold text-[#243024]">
-          {exportNotice}
+      {errorMessage && (
+        <div className="rounded-2xl border border-[#756BAA]/40 bg-[#C0AAEA]/35 px-4 py-2.5 text-xs font-bold text-[#243024]">
+          {errorMessage}
         </div>
       )}
 
-      {syncError && (
-        <div className="rounded-2xl border border-[#756BAA]/30 bg-[#C0AAEA]/20 px-4 py-2.5 text-xs font-semibold text-[#243024]">
-          {syncError}
-        </div>
-      )}
-
-      {/* KPI Summary Strip */}
+      {/* 4 Summary Metric Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/88 p-4 shadow-2xs">
+        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/85 p-4 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Total Logs
           </p>
           <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#243024]">
-            {stats.total}
+            {counts.totalLogs}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/88 p-4 shadow-2xs">
+        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/85 p-4 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#756BAA]">
             Open Alerts
           </p>
           <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#756BAA]">
-            {stats.openCount}
+            {counts.openAlerts}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/88 p-4 shadow-2xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#756BAA]">
+        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/85 p-4 shadow-2xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-red-700">
             Active Critical
           </p>
-          <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#243024]">
-            {stats.criticalCount}
+          <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-red-700">
+            {counts.activeCritical}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#608460]/20 bg-white/88 p-4 shadow-2xs">
+        <div className="rounded-2xl border border-[#608460]/20 bg-white/85 p-4 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#608460]">
             Resolved
           </p>
           <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#608460]">
-            {stats.resolvedCount}
+            {counts.resolved}
           </p>
         </div>
       </section>
 
-      {/* Alert Feed & Filters */}
-      <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 p-5 sm:p-6 shadow-2xs space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Severity & State Filters */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: "all", label: "All Severity" },
-                { id: "critical", label: "Critical" },
-                { id: "warning", label: "Warning" },
-                { id: "info", label: "Info" },
-              ] as const
-            ).map((tab) => {
-              const active = severityFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSeverityFilter(tab.id)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    active
-                      ? "bg-[#756BAA] text-[#FFFFEA]"
-                      : "bg-[#FFFFEA] text-[#243024] border border-[#756BAA]/20 hover:bg-[#C0AAEA]/15"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-
-            <span className="mx-1 text-[#756BAA]/30">|</span>
-
-            {(
-              [
-                { id: "all", label: "Any Status" },
-                { id: "open", label: "Open" },
-                { id: "acknowledged", label: "Acknowledged" },
-                { id: "resolved", label: "Resolved" },
-                { id: "archived", label: `Archived (${archivedCount})` },
-              ] as const
-            ).map((st) => {
-              const active = statusFilter === st.id;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setStatusFilter(st.id)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    active
-                      ? "bg-[#608460] text-[#FFFFEA]"
-                      : "bg-[#FFFFEA] text-[#4F5E4F] border border-[#608460]/20 hover:bg-[#C2D198]/25"
-                  }`}
-                >
-                  {st.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search Input */}
-          <div className="relative w-full lg:w-64">
-            <Search className="h-3.5 w-3.5 text-[#4F5E4F] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search alert, sensor, ID..."
-              className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] pl-8 pr-3 py-1.5 text-xs text-[#243024] placeholder:text-[#4F5E4F]/60 focus:outline-none focus:border-[#756BAA]"
-            />
-          </div>
+      {/* Search Bar + Date Filter + Refresh Row */}
+      <section className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div className="relative flex-1">
+          <Search className="h-3.5 w-3.5 text-[#4F5E4F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search ticket, category, area, reporter..."
+            className="w-full rounded-xl border border-[#756BAA]/20 bg-white/90 pl-9 pr-3.5 py-2 text-xs text-[#243024] placeholder:text-[#4F5E4F]/60 shadow-2xs focus:outline-none focus:border-[#756BAA]"
+          />
         </div>
 
-        {/* Alert Rows */}
-        <div className="divide-y divide-[#756BAA]/12">
-          {filteredAlerts.length === 0 ? (
-            <p className="py-8 text-center text-xs text-[#4F5E4F]">
-              {statusFilter === "archived"
-                ? "No archived reports or alerts yet."
-                : "No reports or alerts match your current filters."}
-            </p>
-          ) : (
-            filteredAlerts.map((alert) => {
-              const SevIcon =
-                alert.severity === "critical"
-                  ? ShieldAlert
-                  : alert.severity === "warning"
-                    ? AlertTriangle
-                    : Info;
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Filter by date range"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+            className="rounded-xl border border-[#756BAA]/20 bg-white/90 px-3 py-2 text-xs font-semibold text-[#243024] shadow-2xs focus:outline-none focus:border-[#756BAA] cursor-pointer"
+          >
+            <option value="all">All dates</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+          </select>
 
-              return (
-                <article
-                  key={alert.id}
-                  className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div
-                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                        alert.severity === "critical"
-                          ? "bg-[#756BAA] text-[#FFFFEA]"
-                          : alert.severity === "warning"
-                            ? "bg-[#C0AAEA]/35 text-[#756BAA]"
-                            : "bg-[#C2D198]/45 text-[#608460]"
+          <button
+            type="button"
+            onClick={() => void loadReports(true)}
+            disabled={refreshing}
+            title="Refresh reports"
+            aria-label="Refresh reports"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#756BAA]/20 bg-white/90 text-[#4F5E4F] hover:bg-[#FFFFEA] hover:text-[#756BAA] disabled:opacity-50 shadow-2xs transition cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+      </section>
+
+      {/* Severity + Status + Archived Filter Pills */}
+      <section className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "all", label: "All Severity" },
+              { id: "critical", label: "Critical" },
+              { id: "warning", label: "Warning" },
+              { id: "info", label: "Info" },
+            ] as const
+          ).map((sev) => {
+            const active = severityFilter === sev.id;
+            return (
+              <button
+                key={sev.id}
+                type="button"
+                onClick={() => setSeverityFilter(sev.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  active
+                    ? "bg-[#756BAA] text-[#FFFFEA] shadow-2xs"
+                    : "bg-white/85 text-[#4F5E4F] border border-[#756BAA]/15 hover:bg-[#C0AAEA]/20"
+                }`}
+              >
+                {sev.label}
+              </button>
+            );
+          })}
+
+          <span className="h-4 w-px bg-[#756BAA]/20 mx-1 hidden sm:inline-block" />
+
+          {(
+            [
+              { id: "all", label: "Any Status" },
+              { id: "open", label: "Open" },
+              { id: "acknowledged", label: "Acknowledged" },
+              { id: "resolved", label: "Resolved" },
+            ] as const
+          ).map((st) => {
+            const active = statusFilter === st.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setStatusFilter(st.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  active
+                    ? "bg-[#608460] text-[#FFFFEA] shadow-2xs"
+                    : "bg-white/85 text-[#4F5E4F] border border-[#756BAA]/15 hover:bg-[#C2D198]/30"
+                }`}
+              >
+                {st.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setViewArchived((prev) => !prev);
+            setSelectedIds([]);
+          }}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            viewArchived
+              ? "bg-[#243024] text-[#FFFFEA]"
+              : "bg-white/85 text-[#4F5E4F] border border-[#756BAA]/15 hover:bg-[#FFFFEA]"
+          }`}
+        >
+          <span>{viewArchived ? "Active Reports" : `Archived (${counts.archivedCount})`}</span>
+        </button>
+      </section>
+
+      {/* Structured Data Table Card (Matching Pledges Table UI) */}
+      <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 shadow-2xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-[#756BAA]/15 bg-[#FFFFEA]/70 text-[10px] font-extrabold uppercase tracking-wider text-[#4F5E4F]">
+                <th className="py-3.5 pl-5 pr-2 w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible reports"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAll}
+                    className="h-3.5 w-3.5 rounded border-[#756BAA]/35 accent-[#756BAA] cursor-pointer"
+                  />
+                </th>
+                <th className="py-3.5 px-3">Ticket &amp; Reporter</th>
+                <th className="py-3.5 px-3">Severity</th>
+                <th className="py-3.5 px-3">Report Details</th>
+                <th className="py-3.5 px-3">Area / Station</th>
+                <th className="py-3.5 px-3">Submitted</th>
+                <th className="py-3.5 pl-3 pr-5 text-right">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-[#756BAA]/10 text-xs">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                    Loading reports from database...
+                  </td>
+                </tr>
+              ) : filteredReports.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                    No reports match your current filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredReports.map((report) => {
+                  const isBusy = updatingId === report.id;
+                  const isChecked = selectedIds.includes(report.id);
+
+                  return (
+                    <tr
+                      key={report.id}
+                      className={`transition hover:bg-[#FFFFEA]/60 ${
+                        isChecked ? "bg-[#C0AAEA]/10" : ""
                       }`}
                     >
-                      <SevIcon className="h-4 w-4" />
-                    </div>
+                      {/* Checkbox */}
+                      <td className="py-3.5 pl-5 pr-2 align-middle">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select report ${report.ticketCode}`}
+                          checked={isChecked}
+                          onChange={() => toggleSelectRow(report.id)}
+                          className="h-3.5 w-3.5 rounded border-[#756BAA]/35 accent-[#756BAA] cursor-pointer"
+                        />
+                      </td>
 
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-bold text-[#756BAA]">
-                          {alert.id}
-                        </span>
-                        <span className="text-xs sm:text-sm font-bold text-[#243024]">
-                          {alert.title}
-                        </span>
-                        <span className="text-[11px] text-[#4F5E4F]">
-                          · {alert.timestamp}
-                        </span>
-                      </div>
+                      {/* Ticket, Reporter & Status Badge */}
+                      <td className="py-3.5 px-3 align-middle">
+                        <div className="font-bold text-[#243024]">
+                          {report.ticketCode} · {report.reporterName}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${statusBadgeClasses(
+                              report.status
+                            )}`}
+                          >
+                            {report.status}
+                          </span>
+                          {report.archived && (
+                            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-[#4F5E4F]">
+                              Archived
+                            </span>
+                          )}
+                        </div>
+                      </td>
 
-                      <p className="text-[11px] font-semibold text-[#608460]">
-                        {alert.stationNode}
-                      </p>
-                      <p className="text-xs leading-relaxed text-[#4F5E4F]">
-                        {alert.detail}
-                      </p>
-                    </div>
-                  </div>
+                      {/* Category & Description */}
+                      <td className="py-3.5 px-3 align-middle">
+                        <div className="font-bold text-[#243024]">{report.category}</div>
+                        <p className="mt-0.5 text-[11px] text-[#4F5E4F] max-w-[260px] truncate">
+                          {report.description}
+                        </p>
+                      </td>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <label className="sr-only" htmlFor={`severity-${alert.id}`}>
-                      Severity for {alert.id}
-                    </label>
-                    <select
-                      id={`severity-${alert.id}`}
-                      value={alert.severity}
-                      onChange={(e) =>
-                        updateAlertSeverity(
-                          alert.id,
-                          e.target.value as Severity
-                        )
-                      }
-                      aria-label={`Severity for ${alert.id}`}
-                      className="rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA] px-2.5 py-1.5 text-[11px] font-bold text-[#243024] focus:outline-none focus:border-[#756BAA] cursor-pointer"
-                    >
-                      <option value="critical">Critical</option>
-                      <option value="warning">Warning</option>
-                      <option value="info">Info</option>
-                    </select>
+                      {/* Area / Station */}
+                      <td className="py-3.5 px-3 align-middle">
+                        <div className="font-semibold text-[#243024]">{report.areaDetail}</div>
+                        {report.stationId && (
+                          <div className="text-[10px] text-[#4F5E4F]">{report.stationId}</div>
+                        )}
+                      </td>
 
-                    <span
-                      className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${
-                        alert.archived
-                          ? "bg-[#756BAA]/15 text-[#756BAA]"
-                          : alert.status === "resolved"
-                            ? "bg-[#C2D198]/50 text-[#243024]"
-                            : alert.status === "acknowledged"
-                              ? "bg-[#C0AAEA]/30 text-[#756BAA]"
-                              : "bg-[#608460]/18 text-[#608460]"
-                      }`}
-                    >
-                      {alert.archived ? "Archived" : alert.status}
-                    </span>
+                      {/* Submitted Date + Time Ago */}
+                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                        <div className="font-semibold text-[#243024]">
+                          {formatDateLabel(report.createdAt)}
+                        </div>
+                        {report.createdAt && (
+                          <div className="text-[10px] text-[#4F5E4F]">
+                            {formatTimeAgo(report.createdAt)}
+                          </div>
+                        )}
+                      </td>
 
-                    {!alert.archived && alert.status === "open" && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateAlertStatus(alert.id, "acknowledged")
-                        }
-                        className="rounded-xl border border-[#756BAA]/30 bg-[#FFFFEA] hover:bg-[#C0AAEA]/20 px-3 py-1.5 text-xs font-bold text-[#756BAA] transition cursor-pointer"
-                      >
-                        Acknowledge
-                      </button>
-                    )}
+                      {/* Compact Icon Actions (Matching Pledges Actions Column) */}
+                      <td className="py-3.5 pl-3 pr-5 align-middle">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Acknowledge */}
+                          <button
+                            type="button"
+                            disabled={isBusy || report.status === "acknowledged"}
+                            onClick={() =>
+                              void patchReport(report.id, { status: "acknowledged" })
+                            }
+                            title="Acknowledge report"
+                            aria-label={`Acknowledge ${report.ticketCode}`}
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer disabled:opacity-50 ${
+                              report.status === "acknowledged"
+                                ? "border-[#756BAA]/30 bg-[#756BAA] text-[#FFFFEA]"
+                                : "border-[#756BAA]/20 bg-[#FFFFEA] text-[#756BAA] hover:bg-[#C0AAEA]/25"
+                            }`}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
 
-                    {!alert.archived && alert.status !== "resolved" && (
-                      <button
-                        type="button"
-                        onClick={() => updateAlertStatus(alert.id, "resolved")}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#608460] hover:bg-[#527252] px-3 py-1.5 text-xs font-bold text-[#FFFFEA] transition cursor-pointer"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Resolve</span>
-                      </button>
-                    )}
+                          {/* Resolve */}
+                          <button
+                            type="button"
+                            disabled={isBusy || report.status === "resolved"}
+                            onClick={() =>
+                              void patchReport(report.id, { status: "resolved" })
+                            }
+                            title="Resolve report"
+                            aria-label={`Resolve ${report.ticketCode}`}
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer disabled:opacity-50 ${
+                              report.status === "resolved"
+                                ? "border-[#608460]/30 bg-[#608460] text-[#FFFFEA]"
+                                : "border-[#608460]/25 bg-[#FFFFEA] text-[#608460] hover:bg-[#608460] hover:text-[#FFFFEA]"
+                            }`}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          </button>
 
-                    {alert.archived ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleArchiveAlert(alert.id, false)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#756BAA]/30 bg-[#FFFFEA] hover:bg-[#C0AAEA]/20 px-3 py-1.5 text-xs font-bold text-[#756BAA] transition cursor-pointer"
-                      >
-                        <ArchiveRestore className="h-3.5 w-3.5" />
-                        <span>Restore</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => toggleArchiveAlert(alert.id, true)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#756BAA]/25 bg-white hover:bg-[#C0AAEA]/15 px-3 py-1.5 text-xs font-bold text-[#4F5E4F] hover:text-[#243024] transition cursor-pointer"
-                      >
-                        <Archive className="h-3.5 w-3.5" />
-                        <span>Archive</span>
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })
-          )}
+                          {/* Archive / Restore */}
+                          {!report.archived ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void patchReport(report.id, { archived: true })
+                              }
+                              title="Archive report"
+                              aria-label={`Archive ${report.ticketCode}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#756BAA]/20 bg-white text-[#4F5E4F] hover:border-[#756BAA] hover:bg-[#FFFFEA] hover:text-[#243024] transition cursor-pointer disabled:opacity-50"
+                            >
+                              <Archive className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void patchReport(report.id, { archived: false })
+                              }
+                              title="Restore report"
+                              aria-label={`Restore ${report.ticketCode}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#608460]/30 bg-[#608460] text-[#FFFFEA] hover:bg-[#527252] transition cursor-pointer disabled:opacity-50"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </section>
     </div>
