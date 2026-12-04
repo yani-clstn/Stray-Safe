@@ -12,6 +12,8 @@ import {
   Loader2,
   PackageCheck,
 } from "lucide-react";
+import { getOperatingHoursError } from "../../src/lib/operatingHours";
+import { SubmissionSuccess } from "../../src/components/SubmissionSuccess";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -47,6 +49,9 @@ export default function DonatePage() {
   const [dropOffTime, setDropOffTime] = useState("");
   const [notes, setNotes] = useState("");
   const [consentChecked, setConsentChecked] = useState(false);
+
+  const [timeError, setTimeError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,6 +96,12 @@ export default function DonatePage() {
     }
     if (!dropOffTime.trim()) {
       setFeedback({ type: "error", message: "Please provide an expected drop-off time." });
+      return;
+    }
+    const hoursError = getOperatingHoursError(dropOffTime);
+    if (hoursError) {
+      setTimeError(hoursError);
+      document.getElementById("dropoff-time")?.focus();
       return;
     }
     if (!consentChecked) {
@@ -142,11 +153,8 @@ export default function DonatePage() {
       setDropOffTime("");
       setNotes("");
       setConsentChecked(false);
-      setFeedback({
-        type: "success",
-        message:
-          "Thank you! Your pledge has been submitted and will appear on the public feed once published by an admin.",
-      });
+      setTimeError(null);
+      setSubmitted(true);
     } catch (err) {
       setFeedback({
         type: "error",
@@ -207,211 +215,246 @@ export default function DonatePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column: Pledge a Food Donation Form Card */}
             <div className="lg:col-span-7 rounded-3xl border border-[#756BAA]/25 bg-white/90 backdrop-blur-md p-6 sm:p-7 shadow-sm">
-              <h2 className="text-center text-base font-bold text-[#243024] mb-5">
-                Pledge a Food Donation
-              </h2>
+              {!submitted && (
+                <h2 className="text-center text-base font-bold text-[#243024] mb-5">
+                  Pledge a Food Donation
+                </h2>
+              )}
 
-              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                {/* Your Name */}
-                <div>
-                  <label
-                    htmlFor="donor-name"
-                    className="block text-xs font-semibold text-[#243024] mb-1.5"
-                  >
-                    Your Name
-                  </label>
-                  <input
-                    id="donor-name"
-                    type="text"
-                    value={donorName}
-                    onChange={(e) => setDonorName(e.target.value)}
-                    placeholder="Optional (shown on pledge list)"
-                    className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
-                  />
-                </div>
-
-                {/* Facebook Account Link */}
-                <div>
-                  <label
-                    htmlFor="facebook-link"
-                    className="block text-xs font-semibold text-[#243024] mb-1.5"
-                  >
-                    Facebook Account Link <span className="text-[#756BAA]">*</span>
-                  </label>
-                  <input
-                    id="facebook-link"
-                    type="url"
-                    required
-                    value={facebookLink}
-                    onChange={(e) => setFacebookLink(e.target.value)}
-                    placeholder="https://facebook.com/your.profile"
-                    className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
-                  />
-                </div>
-
-                {/* Row: Food Category + Weight */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {submitted ? (
+                <SubmissionSuccess
+                  message="Your pledge has been submitted and will appear on the public feed once published by an admin."
+                  resetLabel="Pledge again"
+                  onReset={() => {
+                    setSubmitted(false);
+                    setFeedback(null);
+                  }}
+                />
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                  {/* Your Name */}
                   <div>
                     <label
-                      htmlFor="food-category"
+                      htmlFor="donor-name"
                       className="block text-xs font-semibold text-[#243024] mb-1.5"
                     >
-                      Food Category <span className="text-[#756BAA]">*</span>
-                    </label>
-                    <select
-                      id="food-category"
-                      value={foodCategory}
-                      onChange={(e) => setFoodCategory(e.target.value)}
-                      className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
-                    >
-                      <option value="Dry Kibble">Dry Kibble</option>
-                      <option value="Clean Drinking Water">Clean Drinking Water</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="food-weight"
-                      className="block text-xs font-semibold text-[#243024] mb-1.5"
-                    >
-                      Weight <span className="text-[#756BAA]">*</span>
+                      Your Name
                     </label>
                     <input
-                      id="food-weight"
+                      id="donor-name"
                       type="text"
-                      required
-                      value={weight}
-                      onChange={(e) => setWeight(e.target.value)}
-                      placeholder="e.g. 2.2 lbs or 1kg"
-                      className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
-                    />
-                  </div>
-                </div>
-
-                {/* Row: Brand Name + Expected Drop-off Date + Expected Drop-off Time */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label
-                      htmlFor="brand-name"
-                      className="block text-xs font-semibold text-[#243024] mb-1.5"
-                    >
-                      Brand Name <span className="text-[#756BAA]">*</span>
-                    </label>
-                    <input
-                      id="brand-name"
-                      type="text"
-                      required
-                      value={brandName}
-                      onChange={(e) => setBrandName(e.target.value)}
-                      placeholder="Monello"
+                      value={donorName}
+                      onChange={(e) => setDonorName(e.target.value)}
+                      placeholder="Optional (shown on pledge list)"
                       className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
                     />
                   </div>
 
+                  {/* Facebook Account Link */}
                   <div>
                     <label
-                      htmlFor="dropoff-date"
+                      htmlFor="facebook-link"
                       className="block text-xs font-semibold text-[#243024] mb-1.5"
                     >
-                      Expected Drop-off Date <span className="text-[#756BAA]">*</span>
+                      Facebook Account Link <span className="text-[#756BAA]">*</span>
                     </label>
                     <input
-                      id="dropoff-date"
-                      type="date"
+                      id="facebook-link"
+                      type="url"
                       required
-                      value={dropOffDate}
-                      onChange={(e) => setDropOffDate(e.target.value)}
-                      className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                      value={facebookLink}
+                      onChange={(e) => setFacebookLink(e.target.value)}
+                      placeholder="https://facebook.com/your.profile"
+                      className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
                     />
                   </div>
 
+                  {/* Row: Food Category + Weight */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="food-category"
+                        className="block text-xs font-semibold text-[#243024] mb-1.5"
+                      >
+                        Food Category <span className="text-[#756BAA]">*</span>
+                      </label>
+                      <select
+                        id="food-category"
+                        value={foodCategory}
+                        onChange={(e) => setFoodCategory(e.target.value)}
+                        className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                      >
+                        <option value="Dry Kibble">Dry Kibble</option>
+                        <option value="Clean Drinking Water">Clean Drinking Water</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="food-weight"
+                        className="block text-xs font-semibold text-[#243024] mb-1.5"
+                      >
+                        Weight <span className="text-[#756BAA]">*</span>
+                      </label>
+                      <input
+                        id="food-weight"
+                        type="text"
+                        required
+                        value={weight}
+                        onChange={(e) => setWeight(e.target.value)}
+                        placeholder="e.g. 2.2 lbs or 1kg"
+                        className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Row: Brand Name + Expected Drop-off Date + Expected Drop-off Time */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label
+                        htmlFor="brand-name"
+                        className="block text-xs font-semibold text-[#243024] mb-1.5"
+                      >
+                        Brand Name <span className="text-[#756BAA]">*</span>
+                      </label>
+                      <input
+                        id="brand-name"
+                        type="text"
+                        required
+                        value={brandName}
+                        onChange={(e) => setBrandName(e.target.value)}
+                        placeholder="Monello"
+                        className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="dropoff-date"
+                        className="block text-xs font-semibold text-[#243024] mb-1.5"
+                      >
+                        Expected Drop-off Date <span className="text-[#756BAA]">*</span>
+                      </label>
+                      <input
+                        id="dropoff-date"
+                        type="date"
+                        required
+                        value={dropOffDate}
+                        onChange={(e) => setDropOffDate(e.target.value)}
+                        className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="dropoff-time"
+                        className="block text-xs font-semibold text-[#243024] mb-1.5"
+                      >
+                        Expected Drop-off Time <span className="text-[#756BAA]">*</span>
+                      </label>
+                      <input
+                        id="dropoff-time"
+                        type="time"
+                        required
+                        value={dropOffTime}
+                        onChange={(e) => {
+                          setDropOffTime(e.target.value);
+                          setTimeError(
+                            e.target.value ? getOperatingHoursError(e.target.value) : null
+                          );
+                        }}
+                        aria-invalid={!!timeError}
+                        aria-describedby={timeError ? "dropoff-time-error" : undefined}
+                        className={`w-full rounded-xl border bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:bg-white focus:outline-none focus:ring-2 transition ${
+                          timeError
+                            ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                            : "border-[#756BAA]/25 focus:border-[#756BAA] focus:ring-[#C0AAEA]/50"
+                        }`}
+                      />
+                      {timeError && (
+                        <p
+                          id="dropoff-time-error"
+                          role="alert"
+                          className="mt-1.5 text-[11px] font-medium text-red-600"
+                        >
+                          {timeError}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Notes */}
                   <div>
                     <label
-                      htmlFor="dropoff-time"
+                      htmlFor="pledge-notes"
                       className="block text-xs font-semibold text-[#243024] mb-1.5"
                     >
-                      Expected Drop-off Time <span className="text-[#756BAA]">*</span>
+                      Notes
                     </label>
-                    <input
-                      id="dropoff-time"
-                      type="time"
-                      required
-                      value={dropOffTime}
-                      onChange={(e) => setDropOffTime(e.target.value)}
-                      className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                    <textarea
+                      id="pledge-notes"
+                      rows={3}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Write your short pledge message here..."
+                      className="w-full rounded-2xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition resize-none"
                     />
                   </div>
-                </div>
 
-                {/* Notes */}
-                <div>
-                  <label
-                    htmlFor="pledge-notes"
-                    className="block text-xs font-semibold text-[#243024] mb-1.5"
-                  >
-                    Notes
-                  </label>
-                  <textarea
-                    id="pledge-notes"
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Write your short pledge message here..."
-                    className="w-full rounded-2xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition resize-none"
-                  />
-                </div>
-
-                {/* Data Privacy Consent Checkbox */}
-                <div className="pt-1 flex items-start gap-2.5">
-                  <input
-                    id="privacy-consent"
-                    type="checkbox"
-                    checked={consentChecked}
-                    onChange={handleConsentCheckboxChange}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#756BAA]/40 accent-[#608460] cursor-pointer"
-                  />
-                  <label
-                    htmlFor="privacy-consent"
-                    className="text-[11px] leading-relaxed text-[#4F5E4F] cursor-pointer"
-                  >
-                    I have read and understood the{" "}
-                    <button
-                      type="button"
-                      onClick={() => setIsPrivacyModalOpen(true)}
-                      className="font-semibold text-[#756BAA] underline decoration-[#756BAA]/50 hover:text-[#608460] transition cursor-pointer"
+                  {/* Data Privacy Consent Checkbox */}
+                  <div className="pt-1 flex items-start gap-2.5">
+                    <input
+                      id="privacy-consent"
+                      type="checkbox"
+                      checked={consentChecked}
+                      onChange={handleConsentCheckboxChange}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#756BAA]/40 accent-[#608460] cursor-pointer"
+                    />
+                    <label
+                      htmlFor="privacy-consent"
+                      className="text-[11px] leading-relaxed text-[#4F5E4F] cursor-pointer"
                     >
-                      Data Privacy Act consent
-                    </button>
-                    . I voluntarily authorize Stray Safe to collect and use my personal information for
-                    this donation pledge.
-                  </label>
-                </div>
-
-                {/* Feedback Banner */}
-                {feedback && (
-                  <div
-                    role="status"
-                    className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-                      feedback.type === "success"
-                        ? "border-[#608460]/35 bg-[#C2D198]/35 text-[#243024]"
-                        : "border-red-300 bg-red-50 text-red-700"
-                    }`}
-                  >
-                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#608460]" />
-                    <span>{feedback.message}</span>
+                      I have read and understood the{" "}
+                      <button
+                        type="button"
+                        onClick={() => setIsPrivacyModalOpen(true)}
+                        className="font-semibold text-[#756BAA] underline decoration-[#756BAA]/50 hover:text-[#608460] transition cursor-pointer"
+                      >
+                        Data Privacy Act consent
+                      </button>
+                      . I voluntarily authorize Stray Safe to collect and use my personal information
+                      for this donation pledge.
+                    </label>
                   </div>
-                )}
 
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full rounded-xl bg-[#756BAA] hover:bg-[#625896] disabled:opacity-60 px-5 py-3 text-xs sm:text-sm font-bold text-[#FFFFEA] shadow-sm transition inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>{isSubmitting ? "Submitting Pledge..." : "Submit Food Donation Pledge"}</span>
-                </button>
-              </form>
+                  {/* Feedback Banner */}
+                  {feedback && (
+                    <div
+                      role="status"
+                      className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                        feedback.type === "success"
+                          ? "border-[#608460]/35 bg-[#C2D198]/35 text-[#243024]"
+                          : "border-red-300 bg-red-50 text-red-700"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#608460]" />
+                      <span>{feedback.message}</span>
+                    </div>
+                  )}
+
+                  {/* Submit Button */}
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full rounded-xl bg-[#756BAA] hover:bg-[#625896] disabled:opacity-60 px-5 py-3 text-xs sm:text-sm font-bold text-[#FFFFEA] shadow-sm transition inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    <span>
+                      {isSubmitting ? "Submitting Pledge..." : "Submit Food Donation Pledge"}
+                    </span>
+                  </button>
+                </form>
+              )}
             </div>
 
             {/* Right Column: Sticky Drop-Off Guidelines & Live Pledge Preview Card */}
