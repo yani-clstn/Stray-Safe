@@ -114,6 +114,7 @@ const pledgeStatusSchema = z.enum(["pending", "received", "verified", "restocked
 const createContributionSchema = z.object({
   contributorName: z.string().trim().max(120).optional(),
   contributorContact: z.string().trim().max(160).optional(),
+  facebookLink: z.string().trim().max(300).optional(),
   orgOrCourse: z.string().trim().max(120).optional(),
   contributionType: contributionTypeSchema.optional().default("supplies"),
   itemType: z.string().trim().min(1).max(120).optional(),
@@ -121,6 +122,7 @@ const createContributionSchema = z.object({
   quantityLabel: z.string().trim().min(1).max(120).optional(),
   quantityKg: z.number().nonnegative().max(10000).nullable().optional(),
   dropOffDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dropOffTime: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
   dropOffWindow: z.string().trim().max(160).optional(),
   itemOrAmount: z.string().trim().min(1).max(160).optional(),
   stationId: stationIdSchema.nullable().optional(),
@@ -132,6 +134,18 @@ const updateContributionSchema = z.object({
   status: pledgeStatusSchema.optional(),
   published: z.boolean().optional(),
 });
+
+function formatDropOffWindow(dateStr: string, timeStr?: string, explicitWindow?: string): string {
+  const cleanWindow = explicitWindow?.trim();
+  const cleanTime = timeStr?.trim();
+  if (cleanTime) {
+    return `${dateStr} · ${cleanTime}`;
+  }
+  if (cleanWindow && cleanWindow !== dateStr) {
+    return cleanWindow;
+  }
+  return dateStr;
+}
 
 function asyncRoute(handler: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response, next: NextFunction) => handler(req, res).catch(next);
@@ -511,19 +525,28 @@ app.post("/api/contributions", asyncRoute(async (req, res) => {
   }
 
   const contributorName = parsed.data.contributorName?.trim() || "Anonymous Supporter";
-  const contributorContact = parsed.data.contributorContact?.trim() || null;
+  const contributorContact =
+    parsed.data.contributorContact?.trim() || parsed.data.facebookLink?.trim() || null;
   const orgOrCourse = parsed.data.orgOrCourse?.trim() || "Campus Supporter";
   const itemType = parsed.data.itemType?.trim() || "Dry Cat Kibble";
   const brandName = parsed.data.brandName?.trim() || "Campus Station Supply";
   const quantityLabel = (parsed.data.quantityLabel || parsed.data.itemOrAmount || "").trim();
+  const itemOrAmount = (
+    parsed.data.itemOrAmount?.trim() ||
+    ([itemType, quantityLabel].filter(Boolean).join(" · ") || quantityLabel)
+  ).trim();
   const dropOffDate = parsed.data.dropOffDate || new Date().toISOString().slice(0, 10);
-  const dropOffWindow = parsed.data.dropOffWindow?.trim() || dropOffDate;
+  const dropOffWindow = formatDropOffWindow(
+    dropOffDate,
+    parsed.data.dropOffTime,
+    parsed.data.dropOffWindow,
+  );
   const notes = parsed.data.notes?.trim() || null;
 
   const inserted = await pool.query(
     `INSERT INTO contributions
-      (contributor_name, contributor_contact, org_or_course, contribution_type, item_type, brand_name, quantity_label, quantity_kg, drop_off_date, drop_off_window, station_id, notes, status, published)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, 'pending', false)
+      (contributor_name, contributor_contact, org_or_course, contribution_type, item_type, brand_name, quantity_label, quantity_kg, drop_off_date, drop_off_window, station_id, notes, item_or_amount, status, published)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13, 'pending', false)
      RETURNING
        id,
        contributor_name AS "contributorName",
@@ -537,6 +560,7 @@ app.post("/api/contributions", asyncRoute(async (req, res) => {
        drop_off_window AS "dropOffWindow",
        station_id AS "stationId",
        notes,
+       item_or_amount AS "itemOrAmount",
        status,
        published,
        published_at AS "publishedAt",
@@ -556,6 +580,7 @@ app.post("/api/contributions", asyncRoute(async (req, res) => {
       dropOffWindow,
       stationId,
       notes,
+      itemOrAmount,
     ],
   );
 
