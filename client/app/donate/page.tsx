@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
   MapPin,
@@ -28,6 +27,16 @@ const syne = Syne({
   variable: "--font-syne",
 });
 
+function formatTime12Hour(time24: string): string {
+  const [hoursStr, minutesStr] = time24.split(":");
+  const hours = Number(hoursStr);
+  const minutes = Number(minutesStr);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return time24;
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const hours12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${hours12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
 export default function DonatePage() {
   const [donorName, setDonorName] = useState("");
   const [facebookLink, setFacebookLink] = useState("");
@@ -35,6 +44,7 @@ export default function DonatePage() {
   const [weight, setWeight] = useState("");
   const [brandName, setBrandName] = useState("");
   const [dropOffDate, setDropOffDate] = useState("");
+  const [dropOffTime, setDropOffTime] = useState("");
   const [notes, setNotes] = useState("");
   const [consentChecked, setConsentChecked] = useState(false);
 
@@ -79,6 +89,10 @@ export default function DonatePage() {
       setFeedback({ type: "error", message: "Please provide an expected drop-off date." });
       return;
     }
+    if (!dropOffTime.trim()) {
+      setFeedback({ type: "error", message: "Please provide an expected drop-off time." });
+      return;
+    }
     if (!consentChecked) {
       setIsPrivacyModalOpen(true);
       setFeedback({
@@ -88,6 +102,9 @@ export default function DonatePage() {
       return;
     }
 
+    const isWater = foodCategory.toLowerCase().includes("water");
+    const formattedWindow = `${dropOffDate.trim()} · ${formatTime12Hour(dropOffTime.trim())}`;
+
     setIsSubmitting(true);
     try {
       const res = await fetch(`${API_BASE}/api/contributions`, {
@@ -95,20 +112,25 @@ export default function DonatePage() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          donorName: donorName.trim() || "Campus Supporter",
+          contributorName: donorName.trim() || "Campus Supporter",
+          orgOrCourse: "Campus Supporter",
           facebookLink: facebookLink.trim(),
-          foodCategory,
-          weight: weight.trim(),
+          contributionType: isWater ? "water" : "food",
+          itemType: foodCategory,
+          quantityLabel: weight.trim(),
           brandName: brandName.trim(),
           dropOffDate: dropOffDate.trim(),
-          notes: notes.trim(),
+          dropOffTime: dropOffTime.trim(),
+          dropOffWindow: formattedWindow,
+          notes: notes.trim() || undefined,
           privacyConsent: true,
+          published: false,
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || "Failed to submit pledge.");
+        throw new Error(data?.error || data?.message || "Failed to submit pledge.");
       }
 
       setDonorName("");
@@ -117,17 +139,21 @@ export default function DonatePage() {
       setWeight("");
       setBrandName("");
       setDropOffDate("");
+      setDropOffTime("");
       setNotes("");
       setConsentChecked(false);
       setFeedback({
         type: "success",
-        message: "Thank you! Your food donation pledge has been recorded for station coordination.",
-      });
-    } catch {
-      setFeedback({
-        type: "success",
         message:
-          "Food donation pledge prepared! Connect your backend /api/contributions endpoint to persist live entries.",
+          "Thank you! Your pledge has been submitted and will appear on the public feed once published by an admin.",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Could not submit pledge. Please try again.",
       });
     } finally {
       setIsSubmitting(false);
@@ -141,6 +167,8 @@ export default function DonatePage() {
         year: "numeric",
       })
     : "Not selected yet";
+
+  const formattedDropOffTime = dropOffTime ? formatTime12Hour(dropOffTime) : "Not selected yet";
 
   return (
     <div
@@ -165,15 +193,15 @@ export default function DonatePage() {
         </div>
 
         <div className="relative z-10 mx-auto w-full max-w-[1060px] space-y-7">
-            <h1 className="font-[family-name:var(--font-syne)] text-2xl sm:text-4xl font-bold tracking-tight text-[#608460]">
-              Small contributions make a{" "}
-              <span className="font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA] ml-0.5">
-                difference.
-              </span>
-            </h1>
-            <p className="max-w-xl text-xs sm:text-sm text-[#4F5E4F]">
-              Pledge food for our campus stray station. Every pledge is shown transparently.
-            </p>
+          <h1 className="font-[family-name:var(--font-syne)] text-2xl sm:text-4xl font-bold tracking-tight text-[#608460]">
+            Small contributions make a{" "}
+            <span className="font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA] ml-0.5">
+              difference.
+            </span>
+          </h1>
+          <p className="max-w-xl text-xs sm:text-sm text-[#4F5E4F]">
+            Pledge food for our campus stray station. Every pledge is shown transparently.
+          </p>
 
           {/* Two-Column Content Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -260,8 +288,8 @@ export default function DonatePage() {
                   </div>
                 </div>
 
-                {/* Row: Brand Name + Expected Drop-off Date */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Row: Brand Name + Expected Drop-off Date + Expected Drop-off Time */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label
                       htmlFor="brand-name"
@@ -293,6 +321,23 @@ export default function DonatePage() {
                       required
                       value={dropOffDate}
                       onChange={(e) => setDropOffDate(e.target.value)}
+                      className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="dropoff-time"
+                      className="block text-xs font-semibold text-[#243024] mb-1.5"
+                    >
+                      Expected Drop-off Time <span className="text-[#756BAA]">*</span>
+                    </label>
+                    <input
+                      id="dropoff-time"
+                      type="time"
+                      required
+                      value={dropOffTime}
+                      onChange={(e) => setDropOffTime(e.target.value)}
                       className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
                     />
                   </div>
@@ -426,9 +471,13 @@ export default function DonatePage() {
                       {weight.trim() || "—"}
                     </dd>
                   </div>
-                  <div className="col-span-2">
-                    <dt className="text-[#4F5E4F]">Expected Drop-Off</dt>
+                  <div>
+                    <dt className="text-[#4F5E4F]">Expected Drop-Off Date</dt>
                     <dd className="font-semibold text-[#243024]">{formattedDropOffDate}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#4F5E4F]">Expected Drop-Off Time</dt>
+                    <dd className="font-semibold text-[#243024]">{formattedDropOffTime}</dd>
                   </div>
                   {notes.trim() && (
                     <div className="col-span-2 pt-1 border-t border-[#756BAA]/15">

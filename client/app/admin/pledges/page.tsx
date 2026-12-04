@@ -1,16 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   PackageCheck,
+  RefreshCw,
+  RotateCcw,
   Search,
-  Droplets,
-  Package,
 } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
@@ -28,34 +28,74 @@ const syne = Syne({
 });
 
 type PledgeStatus = "pending" | "received" | "verified" | "restocked";
-type StatusFilter = "all" | "pending" | "received";
+type StatusFilter = "pending" | "published" | "received" | "all";
+type DateFilter = "all" | "today" | "7d" | "30d";
 
 interface PledgeRecord {
   id: number;
   contributorName: string;
+  contributorContact?: string | null;
   orgOrCourse: string;
   itemType: string;
   brandName: string;
   quantityLabel: string;
   dropOffDate: string | null;
   dropOffWindow: string;
+  notes?: string | null;
   status: PledgeStatus;
   published: boolean;
+  createdAt?: string;
 }
 
 function isReceivedState(status: string): boolean {
   return status === "received" || status === "verified" || status === "restocked";
 }
 
+function formatDateLabel(raw: string | null | undefined): string {
+  if (!raw) return "—";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatRelativeTime(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const diffMs = Date.now() - parsed.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) return "Today";
+  if (diffDays === 1) return "1d ago";
+  return `${diffDays}d ago`;
+}
+
+function normalizeFacebookUrl(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.toLowerCase().includes("facebook.com") || trimmed.toLowerCase().includes("fb.com")) {
+    return `https://${trimmed}`;
+  }
+  return null;
+}
+
 export default function AdminPledgesPage() {
   const [pledges, setPledges] = useState<PledgeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const loadPledges = useCallback(async () => {
+  const loadPledges = useCallback(async (isManualRefresh = false) => {
+    if (isManualRefresh) setRefreshing(true);
     setErrorMessage(null);
     try {
       const res = await fetch(`${API_BASE}/api/admin/contributions`, {
@@ -72,6 +112,7 @@ export default function AdminPledgesPage() {
       );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -87,6 +128,7 @@ export default function AdminPledgesPage() {
   }, [pledges]);
 
   const filteredPledges = useMemo(() => {
+    const now = Date.now();
     return pledges.filter((item) => {
       const received = isReceivedState(item.status);
       const matchesStatus =
@@ -94,18 +136,55 @@ export default function AdminPledgesPage() {
           ? true
           : statusFilter === "received"
             ? received
-            : !received;
+            : statusFilter === "published"
+              ? item.published
+              : !received;
+
+      let matchesDate = true;
+      if (dateFilter !== "all" && item.createdAt) {
+        const createdMs = new Date(item.createdAt).getTime();
+        if (!Number.isNaN(createdMs)) {
+          const dayMs = 1000 * 60 * 60 * 24;
+          if (dateFilter === "today") matchesDate = now - createdMs <= dayMs;
+          if (dateFilter === "7d") matchesDate = now - createdMs <= 7 * dayMs;
+          if (dateFilter === "30d") matchesDate = now - createdMs <= 30 * dayMs;
+        }
+      }
+
       const q = searchQuery.trim().toLowerCase();
       const matchesQuery =
         !q ||
         item.contributorName.toLowerCase().includes(q) ||
+        (item.contributorContact ?? "").toLowerCase().includes(q) ||
         item.orgOrCourse.toLowerCase().includes(q) ||
         item.itemType.toLowerCase().includes(q) ||
         item.brandName.toLowerCase().includes(q) ||
+        (item.notes ?? "").toLowerCase().includes(q) ||
         `PLG-${item.id}`.toLowerCase().includes(q);
-      return matchesStatus && matchesQuery;
+
+      return matchesStatus && matchesDate && matchesQuery;
     });
-  }, [pledges, statusFilter, searchQuery]);
+  }, [pledges, statusFilter, dateFilter, searchQuery]);
+
+  const allVisibleSelected =
+    filteredPledges.length > 0 &&
+    filteredPledges.every((item) => selectedIds.includes(item.id));
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(filteredPledges.map((item) => item.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...filteredPledges.map((item) => item.id)]);
+      setSelectedIds(Array.from(merged));
+    }
+  };
+
+  const toggleSelectRow = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const patchPledge = async (
     id: number,
@@ -140,25 +219,14 @@ export default function AdminPledgesPage() {
     <div
       className={`${greatVibes.variable} ${syne.variable} min-w-0 flex-1 px-5 sm:px-8 py-6 sm:py-8 space-y-6 text-[#243024]`}
     >
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#608460]">
-            Hi there,{" "}
-            <span className="font-[family-name:var(--font-great-vibes)] text-3xl sm:text-4xl font-normal text-[#756BAA]">
-              Althea!
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-[#4F5E4F] mt-0.5">
-            Review student food &amp; water pledges, mark received drop-offs, and publish to /dashboard/pledges.
-          </p>
-        </div>
-
-        <Link
-          href="/dashboard/pledges"
-          className="inline-flex items-center justify-center rounded-xl bg-[#608460] hover:bg-[#527252] px-4 py-2 text-xs font-bold text-[#FFFFEA] shadow-2xs transition w-fit"
-        >
-          View Recent Pledges
-        </Link>
+      {/* Header */}
+      <header>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#243024]">
+          Pledges
+        </h1>
+        <p className="text-xs sm:text-sm text-[#4F5E4F] mt-1">
+          Review student food &amp; water pledges, mark received drop-offs, and publish to public dashboard pledges.
+        </p>
       </header>
 
       {errorMessage && (
@@ -167,6 +235,7 @@ export default function AdminPledgesPage() {
         </div>
       )}
 
+      {/* 4 Summary Metric Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-[#756BAA]/15 bg-white/85 p-4 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
@@ -202,167 +271,314 @@ export default function AdminPledgesPage() {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-[#756BAA]/15 bg-white/88 p-5 sm:p-6 shadow-2xs space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: "all", label: "All" },
-                { id: "pending", label: "Pending Drop-Off" },
-                { id: "received", label: "Received" },
-              ] as const
-            ).map((tab) => {
-              const active = statusFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    active
-                      ? "bg-[#756BAA] text-[#FFFFEA]"
-                      : "bg-[#FFFFEA] text-[#243024] border border-[#756BAA]/20 hover:bg-[#C0AAEA]/15"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative w-full md:w-64">
-            <Search className="h-3.5 w-3.5 text-[#4F5E4F] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search donor, brand, item..."
-              className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] pl-8 pr-3 py-1.5 text-xs text-[#243024] placeholder:text-[#4F5E4F]/60 focus:outline-none focus:border-[#756BAA]"
-            />
-          </div>
+      {/* Search Bar + Date Filter + Refresh Row */}
+      <section className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div className="relative flex-1">
+          <Search className="h-3.5 w-3.5 text-[#4F5E4F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search student food and water pledges..."
+            className="w-full rounded-xl border border-[#756BAA]/20 bg-white/90 pl-9 pr-3.5 py-2 text-xs text-[#243024] placeholder:text-[#4F5E4F]/60 shadow-2xs focus:outline-none focus:border-[#756BAA]"
+          />
         </div>
 
-        <div className="divide-y divide-[#756BAA]/12">
-          {loading ? (
-            <p className="py-8 text-center text-xs text-[#4F5E4F]">
-              Loading pledges from database...
-            </p>
-          ) : filteredPledges.length === 0 ? (
-            <p className="py-8 text-center text-xs text-[#4F5E4F]">
-              No pledges match your current filter.
-            </p>
-          ) : (
-            filteredPledges.map((pledge) => {
-              const received = isReceivedState(pledge.status);
-              const isWater = pledge.itemType.toLowerCase().includes("water");
-              const isBusy = updatingId === pledge.id;
-              return (
-                <div
-                  key={pledge.id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-bold text-[#756BAA]">
-                        PLG-{pledge.id}
-                      </span>
-                      <span className="text-xs sm:text-sm font-bold text-[#243024]">
-                        {pledge.contributorName}
-                      </span>
-                      <span className="rounded-full bg-[#FFFFEA] border border-[#756BAA]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#4F5E4F]">
-                        {pledge.brandName}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          pledge.published
-                            ? "bg-[#C2D198]/50 text-[#243024]"
-                            : "bg-stone-100 text-[#4F5E4F]"
-                        }`}
-                      >
-                        {pledge.published ? "Published" : "Unpublished"}
-                      </span>
-                    </div>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Filter by date range"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+            className="rounded-xl border border-[#756BAA]/20 bg-white/90 px-3 py-2 text-xs font-semibold text-[#243024] shadow-2xs focus:outline-none focus:border-[#756BAA] cursor-pointer"
+          >
+            <option value="all">All dates</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+          </select>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-[#4F5E4F]">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#243024]">
-                        {isWater ? (
-                          <Droplets className="h-3.5 w-3.5 text-[#608460]" />
-                        ) : (
-                          <Package className="h-3.5 w-3.5 text-[#756BAA]" />
-                        )}
-                        <span>
-                          {pledge.itemType} · {pledge.quantityLabel}
-                        </span>
-                      </span>
-                      <span>·</span>
-                      <span>{pledge.dropOffDate || pledge.dropOffWindow}</span>
-                    </div>
-                  </div>
+          <button
+            type="button"
+            onClick={() => void loadPledges(true)}
+            disabled={refreshing}
+            title="Refresh pledges"
+            aria-label="Refresh pledges"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#756BAA]/20 bg-white/90 text-[#4F5E4F] hover:bg-[#FFFFEA] hover:text-[#756BAA] disabled:opacity-50 shadow-2xs transition cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+      </section>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-3 py-1 text-[11px] font-bold ${
-                        received
-                          ? "bg-[#C2D198]/50 text-[#243024]"
-                          : "bg-[#C0AAEA]/30 text-[#756BAA]"
+      {/* Filter Pills with Count Badges */}
+      <section className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { id: "pending", label: "Pending", count: counts.pending },
+            { id: "published", label: "Published", count: counts.published },
+            { id: "received", label: "Received", count: counts.received },
+            { id: "all", label: "All", count: counts.total },
+          ] as const
+        ).map((tab) => {
+          const active = statusFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                active
+                  ? "bg-[#756BAA] text-[#FFFFEA] shadow-2xs"
+                  : "bg-white/85 text-[#4F5E4F] border border-[#756BAA]/15 hover:bg-[#C0AAEA]/20"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
+                  active
+                    ? "bg-[#FFFFEA]/20 text-[#FFFFEA]"
+                    : "bg-[#FFFFEA] text-[#756BAA]"
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Structured Data Table Card */}
+      <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 shadow-2xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[780px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-[#756BAA]/15 bg-[#FFFFEA]/70 text-[10px] font-extrabold uppercase tracking-wider text-[#4F5E4F]">
+                <th className="py-3.5 pl-5 pr-2 w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible pledges"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAll}
+                    className="h-3.5 w-3.5 rounded border-[#756BAA]/35 accent-[#756BAA] cursor-pointer"
+                  />
+                </th>
+                <th className="py-3.5 px-3">Name</th>
+                <th className="py-3.5 px-3">Facebook Link</th>
+                <th className="py-3.5 px-3">Donation Details</th>
+                <th className="py-3.5 px-3">Drop-Off</th>
+                <th className="py-3.5 px-3">Submitted</th>
+                <th className="py-3.5 pl-3 pr-5 text-right">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-[#756BAA]/10 text-xs">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                    Loading pledges from database...
+                  </td>
+                </tr>
+              ) : filteredPledges.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                    No pledges match your current filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredPledges.map((pledge) => {
+                  const received = isReceivedState(pledge.status);
+                  const isBusy = updatingId === pledge.id;
+                  const fbUrl = normalizeFacebookUrl(pledge.contributorContact);
+                  const isChecked = selectedIds.includes(pledge.id);
+
+                  return (
+                    <tr
+                      key={pledge.id}
+                      className={`transition hover:bg-[#FFFFEA]/60 ${
+                        isChecked ? "bg-[#C0AAEA]/10" : ""
                       }`}
                     >
-                      {received ? "Received" : "Pending Drop-Off"}
-                    </span>
+                      {/* Checkbox */}
+                      <td className="py-3.5 pl-5 pr-2 align-middle">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select pledge from ${pledge.contributorName}`}
+                          checked={isChecked}
+                          onChange={() => toggleSelectRow(pledge.id)}
+                          className="h-3.5 w-3.5 rounded border-[#756BAA]/35 accent-[#756BAA] cursor-pointer"
+                        />
+                      </td>
 
-                    {!received ? (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          void patchPledge(pledge.id, { status: "received" })
-                        }
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#608460] hover:bg-[#527252] disabled:opacity-50 px-3 py-1.5 text-xs font-bold text-[#FFFFEA] transition cursor-pointer"
-                      >
-                        <PackageCheck className="h-3.5 w-3.5" />
-                        <span>Mark Received</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          void patchPledge(pledge.id, { status: "pending" })
-                        }
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA] hover:bg-[#C0AAEA]/20 disabled:opacity-50 px-3 py-1.5 text-xs font-bold text-[#756BAA] transition cursor-pointer"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Mark Pending</span>
-                      </button>
-                    )}
+                      {/* Name + Status Badges */}
+                      <td className="py-3.5 px-3 align-middle">
+                        <div className="font-bold text-[#243024]">
+                          {pledge.contributorName}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              received
+                                ? "bg-[#C2D198]/55 text-[#243024]"
+                                : "bg-[#C0AAEA]/30 text-[#756BAA]"
+                            }`}
+                          >
+                            {received ? "Received" : "Pending"}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              pledge.published
+                                ? "bg-[#608460]/15 text-[#608460]"
+                                : "bg-stone-100 text-[#4F5E4F]"
+                            }`}
+                          >
+                            {pledge.published ? "Published" : "Unpublished"}
+                          </span>
+                        </div>
+                      </td>
 
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() =>
-                        void patchPledge(pledge.id, {
-                          published: !pledge.published,
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#756BAA] hover:bg-[#625896] disabled:opacity-50 px-3 py-1.5 text-xs font-bold text-[#FFFFEA] transition cursor-pointer"
-                    >
-                      {pledge.published ? (
-                        <>
-                          <EyeOff className="h-3.5 w-3.5" />
-                          <span>Unpublish</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>Publish</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
+                      {/* Facebook Link */}
+                      <td className="py-3.5 px-3 align-middle">
+                        {fbUrl ? (
+                          <a
+                            href={fbUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 max-w-[165px] font-semibold text-[#756BAA] hover:underline"
+                          >
+                            <span className="truncate">
+                              {fbUrl.replace(/^https?:\/\/(www\.)?/i, "")}
+                            </span>
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                          </a>
+                        ) : pledge.contributorContact ? (
+                          <span className="text-[#4F5E4F] truncate block max-w-[165px]">
+                            {pledge.contributorContact}
+                          </span>
+                        ) : (
+                          <span className="text-[#4F5E4F]/50">—</span>
+                        )}
+                      </td>
+
+                      {/* Donation Details */}
+                      <td className="py-3.5 px-3 align-middle">
+                        <div className="font-bold text-[#243024]">
+                          {pledge.itemType}{" "}
+                          <span className="font-semibold text-[#4F5E4F]">
+                            ({pledge.quantityLabel}, {pledge.brandName})
+                          </span>
+                        </div>
+                        {pledge.notes && (
+                          <p className="mt-0.5 text-[11px] italic text-[#4F5E4F] max-w-[230px] truncate">
+                            &ldquo;{pledge.notes}&rdquo;
+                          </p>
+                        )}
+                      </td>
+
+                      {/* Drop-Off */}
+                      <td className="py-3.5 px-3 align-middle text-[#243024] font-medium whitespace-nowrap">
+                        {formatDateLabel(pledge.dropOffDate || pledge.dropOffWindow)}
+                      </td>
+
+                      {/* Submitted */}
+                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                        <div className="font-semibold text-[#243024]">
+                          {formatDateLabel(pledge.createdAt)}
+                        </div>
+                        {pledge.createdAt && (
+                          <div className="text-[10px] text-[#4F5E4F]">
+                            {formatRelativeTime(pledge.createdAt)}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Compact Icon Actions (CSG Admin Style) */}
+                      <td className="py-3.5 pl-3 pr-5 align-middle">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Publish / Unpublish Icon Button */}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void patchPledge(pledge.id, {
+                                published: !pledge.published,
+                              })
+                            }
+                            title={
+                              pledge.published
+                                ? "Unpublish from public dashboard"
+                                : "Publish to public dashboard"
+                            }
+                            aria-label={
+                              pledge.published ? "Unpublish pledge" : "Publish pledge"
+                            }
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer disabled:opacity-50 ${
+                              pledge.published
+                                ? "border-[#756BAA]/30 bg-[#756BAA] text-[#FFFFEA] hover:bg-[#625896]"
+                                : "border-[#756BAA]/20 bg-[#FFFFEA] text-[#756BAA] hover:bg-[#C0AAEA]/25"
+                            }`}
+                          >
+                            {pledge.published ? (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+
+                          {/* Mark Received / Revert Pending Icon Button */}
+                          {!received ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void patchPledge(pledge.id, { status: "received" })
+                              }
+                              title="Mark drop-off as received"
+                              aria-label="Mark drop-off as received"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#608460]/25 bg-[#FFFFEA] text-[#608460] hover:bg-[#608460] hover:text-[#FFFFEA] transition cursor-pointer disabled:opacity-50"
+                            >
+                              <PackageCheck className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void patchPledge(pledge.id, { status: "pending" })
+                              }
+                              title="Revert to pending drop-off"
+                              aria-label="Revert to pending drop-off"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#608460]/30 bg-[#608460] text-[#FFFFEA] hover:bg-[#527252] transition cursor-pointer disabled:opacity-50"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+
+                          {/* Verify & Publish in One Click (when still unpublished or pending) */}
+                          {(!pledge.published || !received) && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void patchPledge(pledge.id, {
+                                  status: "received",
+                                  published: true,
+                                })
+                              }
+                              title="Verify received & publish"
+                              aria-label="Verify received and publish"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#756BAA]/20 bg-white text-[#4F5E4F] hover:border-[#608460] hover:bg-[#C2D198]/40 hover:text-[#243024] transition cursor-pointer disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </section>
     </div>
