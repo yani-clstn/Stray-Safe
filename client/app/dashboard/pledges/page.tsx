@@ -1,17 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
-import {
-  Box,
-  Calendar,
-  ExternalLink,
-  Heart,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { Box, Calendar, Heart, Search } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -49,10 +40,39 @@ function isReceivedStatus(status: string): boolean {
   return status === "received" || status === "verified" || status === "restocked";
 }
 
-function formatShortDate(rawDate: string | null | undefined, fallbackIso: string): string {
-  const candidate = rawDate || fallbackIso;
+function formatTime12Hour(time24: string): string {
+  const [hoursStr, minutesStr] = time24.split(":");
+  const hours = Number(hoursStr);
+  const minutes = Number(minutesStr);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return time24;
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const hours12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${hours12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
+function formatDropOffSchedule(
+  rawDate: string | null | undefined,
+  rawWindow: string | null | undefined,
+  fallbackIso: string
+): string {
+  const windowStr = rawWindow?.trim() || "";
+  if (windowStr.includes("·")) {
+    const [datePart, timePart] = windowStr.split("·").map((s) => s.trim());
+    const parsedDate = new Date(datePart);
+    const formattedDate = Number.isNaN(parsedDate.getTime())
+      ? datePart
+      : parsedDate.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
+    const formattedTime = /^\d{2}:\d{2}$/.test(timePart) ? formatTime12Hour(timePart) : timePart;
+    return formattedTime ? `${formattedDate} · ${formattedTime}` : formattedDate;
+  }
+
+  const candidate = rawDate || windowStr || fallbackIso;
   const parsed = new Date(candidate);
-  if (Number.isNaN(parsed.getTime())) return "Recent";
+  if (Number.isNaN(parsed.getTime())) return windowStr || "Recent";
   return parsed.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -63,22 +83,9 @@ function formatShortDate(rawDate: string | null | undefined, fallbackIso: string
 export default function DashboardPledgesPage() {
   const [pledges, setPledges] = useState<ApiContributionItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState<PledgeFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
-
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [contributorName, setContributorName] = useState("");
-  const [orgOrCourse, setOrgOrCourse] = useState("");
-  const [itemType, setItemType] = useState("Dry Cat Kibble");
-  const [brandName, setBrandName] = useState("");
-  const [quantityLabel, setQuantityLabel] = useState("");
-  const [dropOffDate, setDropOffDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
-  const [notes, setNotes] = useState("");
 
   const loadPublishedPledges = useCallback(async () => {
     setErrorMessage(null);
@@ -88,7 +95,8 @@ export default function DashboardPledgesPage() {
       if (!res.ok) {
         throw new Error(data?.error || "Failed to load recent pledges.");
       }
-      setPledges(Array.isArray(data) ? data : []);
+      const list: ApiContributionItem[] = Array.isArray(data) ? data : [];
+      setPledges(list.filter((item) => Boolean(item.published)));
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Could not load pledges from server."
@@ -122,70 +130,16 @@ export default function DashboardPledgesPage() {
         item.brandName.toLowerCase().includes(q) ||
         item.itemType.toLowerCase().includes(q) ||
         item.quantityLabel.toLowerCase().includes(q) ||
+        (item.dropOffWindow ?? "").toLowerCase().includes(q) ||
         (item.notes ?? "").toLowerCase().includes(q)
       );
     });
   }, [pledges, filter, searchQuery]);
 
-  const handleCreatePledge = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quantityLabel.trim()) {
-      setErrorMessage("Please enter a quantity or item amount (for example, 1kg or 4L).");
-      return;
-    }
-
-    setSubmitting(true);
-    setErrorMessage(null);
-    setNoticeMessage(null);
-
-    const isWater = itemType.toLowerCase().includes("water");
-    const contributionType = isWater ? "water" : "food";
-
-    try {
-      const res = await fetch(`${API_BASE}/api/contributions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contributorName: contributorName.trim() || "Campus Supporter",
-          orgOrCourse: orgOrCourse.trim() || "Campus Supporter",
-          contributionType,
-          itemType,
-          brandName: brandName.trim() || "Campus Station Supply",
-          quantityLabel: quantityLabel.trim(),
-          dropOffDate: dropOffDate || undefined,
-          notes: notes.trim() || undefined,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || "Failed to submit pledge.");
-      }
-
-      setContributorName("");
-      setOrgOrCourse("");
-      setBrandName("");
-      setQuantityLabel("");
-      setNotes("");
-      setIsModalOpen(false);
-      setNoticeMessage(
-        "Pledge submitted! It will appear on the public feed once published by an administrator."
-      );
-      await loadPublishedPledges();
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Could not submit pledge."
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <div
       className={`${greatVibes.variable} ${syne.variable} min-w-0 flex-1 px-5 sm:px-8 py-6 sm:py-8 space-y-6 text-[#243024]`}
     >
-      {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#608460]">
@@ -198,26 +152,11 @@ export default function DashboardPledgesPage() {
             Transparent food and water commitments from student supporters for the station.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#756BAA] hover:bg-[#625896] px-4 py-2.5 text-xs font-bold text-[#FFFFEA] shadow-2xs transition cursor-pointer w-fit"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add a Pledge</span>
-        </button>
       </header>
 
       {errorMessage && (
         <div className="rounded-2xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700">
           {errorMessage}
-        </div>
-      )}
-
-      {noticeMessage && (
-        <div className="rounded-2xl border border-[#608460]/30 bg-[#C2D198]/40 px-4 py-2.5 text-xs font-bold text-[#243024]">
-          {noticeMessage}
         </div>
       )}
 
@@ -304,7 +243,11 @@ export default function DashboardPledgesPage() {
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredPledges.map((pledge) => {
             const received = isReceivedStatus(pledge.status);
-            const displayDate = formatShortDate(pledge.dropOffDate, pledge.createdAt);
+            const displaySchedule = formatDropOffSchedule(
+              pledge.dropOffDate,
+              pledge.dropOffWindow,
+              pledge.createdAt
+            );
 
             return (
               <article
@@ -345,7 +288,7 @@ export default function DashboardPledgesPage() {
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-[#4F5E4F] font-medium">
                       <Calendar className="h-3.5 w-3.5 text-[#4F5E4F]" />
-                      <span>{displayDate}</span>
+                      <span>{displaySchedule}</span>
                     </span>
                   </div>
 
@@ -355,144 +298,10 @@ export default function DashboardPledgesPage() {
                     </p>
                   )}
                 </div>
-
-                <div className="flex justify-end pt-1">
-                  <Link
-                    href="/donate"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#756BAA] hover:underline"
-                  >
-                    <span>Donor Profile</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
-                </div>
               </article>
             );
           })}
         </section>
-      )}
-
-      {/* Add a Pledge Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-3xl border border-[#756BAA]/20 bg-white p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-[family-name:var(--font-syne)] text-base font-bold text-[#243024]">
-                Add a Pledge
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                aria-label="Close modal"
-                className="rounded-lg p-1 text-[#4F5E4F] hover:bg-[#FFFFEA] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreatePledge} className="space-y-3">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-[#4F5E4F]">
-                  Donor Name
-                </label>
-                <input
-                  type="text"
-                  value={contributorName}
-                  onChange={(e) => setContributorName(e.target.value)}
-                  placeholder="Althea"
-                  className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs text-[#243024]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-[#4F5E4F]">
-                    Item Type
-                  </label>
-                  <select
-                    value={itemType}
-                    onChange={(e) => setItemType(e.target.value)}
-                    className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs text-[#243024]"
-                  >
-                    <option value="Dry Cat Kibble">Dry Cat Kibble</option>
-                    <option value="Clean Drinking Water">Clean Drinking Water</option>
-                    <option value="Wet Food / Pouches">Wet Food / Pouches</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-[#4F5E4F]">
-                    Quantity *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={quantityLabel}
-                    onChange={(e) => setQuantityLabel(e.target.value)}
-                    placeholder="1kg or 4L"
-                    className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs text-[#243024]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-[#4F5E4F]">
-                    Brand
-                  </label>
-                  <input
-                    type="text"
-                    value={brandName}
-                    onChange={(e) => setBrandName(e.target.value)}
-                    placeholder="Monello"
-                    className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs text-[#243024]"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-[#4F5E4F]">
-                    Drop-Off Date
-                  </label>
-                  <input
-                    type="date"
-                    value={dropOffDate}
-                    onChange={(e) => setDropOffDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs text-[#243024]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-[#4F5E4F]">
-                  Note (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="For the campus kitties near CTMO!"
-                  className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA] px-3 py-2 text-xs text-[#243024]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-[#756BAA]/20 px-4 py-2 text-xs font-bold text-[#4F5E4F] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded-xl bg-[#756BAA] hover:bg-[#625896] disabled:opacity-60 px-4 py-2 text-xs font-bold text-[#FFFFEA] cursor-pointer"
-                >
-                  {submitting ? "Submitting..." : "Submit Pledge"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
     </div>
   );
