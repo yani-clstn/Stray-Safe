@@ -534,7 +534,7 @@ export default function AdminReportsPage() {
       {/* Structured Data Table Card (Matching Pledges Table UI) */}
       <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left">
+          <table className="w-full min-w-[980px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[#756BAA]/15 bg-[#FFFFEA]/70 text-[10px] font-extrabold uppercase tracking-wider text-[#4F5E4F]">
                 <th className="py-3.5 pl-5 pr-2 w-10">
@@ -547,24 +547,25 @@ export default function AdminReportsPage() {
                   />
                 </th>
                 <th className="py-3.5 px-3">Ticket &amp; Reporter</th>
+                <th className="py-3.5 px-3">Email</th>
                 <th className="py-3.5 px-3">Severity</th>
                 <th className="py-3.5 px-3">Report Details</th>
                 <th className="py-3.5 px-3">Area / Station</th>
-                <th className="py-3.5 px-3">Submitted</th>
-                <th className="py-3.5 pl-3 pr-5 text-right">Actions</th>
+                <th className="py-3.5 px-3 text-center">Submitted</th>
+                <th className="py-3.5 pl-3 pr-5 text-center">Actions</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-[#756BAA]/10 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                  <td colSpan={8} className="py-10 text-center text-xs text-[#4F5E4F]">
                     Loading reports from database...
                   </td>
                 </tr>
               ) : filteredReports.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                  <td colSpan={8} className="py-10 text-center text-xs text-[#4F5E4F]">
                     No reports match your current filter.
                   </td>
                 </tr>
@@ -572,6 +573,7 @@ export default function AdminReportsPage() {
                 filteredReports.map((report) => {
                   const isBusy = updatingId === report.id;
                   const isChecked = selectedIds.includes(report.id);
+                  const reporterEmail = getReportEmail(report);
 
                   return (
                     <tr
@@ -596,11 +598,6 @@ export default function AdminReportsPage() {
                         <div className="font-bold text-[#243024]">
                           {report.ticketCode} · {report.reporterName}
                         </div>
-                        {getReportEmail(report) && (
-                          <div className="mt-0.5 text-[10px] text-[#4F5E4F]">
-                            {getReportEmail(report)}
-                          </div>
-                        )}
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${statusBadgeClasses(
@@ -615,6 +612,28 @@ export default function AdminReportsPage() {
                             </span>
                           )}
                         </div>
+                      </td>
+
+                      {/* Reporter Email */}
+                      <td className="py-3.5 px-3 align-middle">
+                        {reporterEmail ? (
+                          <span className="block max-w-[190px] truncate text-[#4F5E4F]" title={reporterEmail}>
+                            {reporterEmail}
+                          </span>
+                        ) : (
+                          <span className="text-[#4F5E4F]/50">—</span>
+                        )}
+                      </td>
+
+                      {/* Severity */}
+                      <td className="py-3.5 px-3 align-middle">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${severityBadgeClasses(
+                            report.severity
+                          )}`}
+                        >
+                          {report.severity}
+                        </span>
                       </td>
 
                       {/* Category & Description */}
@@ -634,7 +653,7 @@ export default function AdminReportsPage() {
                       </td>
 
                       {/* Submitted Date + Time Ago */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                      <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                         <div className="font-semibold text-[#243024]">
                           {formatDateLabel(report.createdAt)}
                         </div>
@@ -646,8 +665,8 @@ export default function AdminReportsPage() {
                       </td>
 
                       {/* Compact Icon Actions (Matching Pledges Actions Column) */}
-                      <td className="py-3.5 pl-3 pr-5 align-middle">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 pl-3 pr-5 align-middle text-center">
+                        <div className="flex items-center justify-center gap-1.5">
                           {/* Acknowledge */}
                           <button
                             type="button"

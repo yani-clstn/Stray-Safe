@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
+  Check,
   CheckCircle2,
   ExternalLink,
   Eye,
@@ -27,8 +28,8 @@ const syne = Syne({
   variable: "--font-syne",
 });
 
-type PledgeStatus = "pending" | "received" | "verified" | "restocked";
-type StatusFilter = "pending" | "published" | "received" | "all";
+type PledgeStatus = "pending" | "accepted" | "received" | "verified" | "restocked";
+type StatusFilter = "pending" | "accepted" | "published" | "received" | "all";
 type DateFilter = "all" | "today" | "7d" | "30d";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -47,6 +48,7 @@ interface PledgeRecord {
   status: PledgeStatus;
   published: boolean;
   createdAt?: string;
+  acceptedEmailedAt?: string | null;
   resolvedEmailedAt?: string | null;
 }
 
@@ -133,7 +135,7 @@ export default function AdminPledgesPage() {
 
   const counts = useMemo(() => {
     const received = pledges.filter((p) => isReceivedState(p.status)).length;
-    const pending = pledges.length - received;
+    const pending = pledges.filter((p) => p.status === "pending").length;
     const published = pledges.filter((p) => p.published).length;
     return { pending, received, published, total: pledges.length };
   }, [pledges]);
@@ -147,9 +149,11 @@ export default function AdminPledgesPage() {
           ? true
           : statusFilter === "received"
             ? received
-            : statusFilter === "published"
-              ? item.published
-              : !received;
+            : statusFilter === "accepted"
+              ? item.status === "accepted"
+              : statusFilter === "published"
+                ? item.published
+                : item.status === "pending";
 
       let matchesDate = true;
       if (dateFilter !== "all" && item.createdAt) {
@@ -219,6 +223,19 @@ export default function AdminPledgesPage() {
       setPledges((prev) =>
         prev.map((item) => (item.id === id ? { ...item, ...data } : item))
       );
+      if (updates.status === "accepted") {
+        const updated: PledgeRecord = data;
+        const email = getPledgeEmail(updated);
+        setSuccessMessage(
+          updated.acceptedEmailedAt
+            ? email
+              ? `Accepted. Email sent to ${email}`
+              : "Accepted. Email sent."
+            : email
+              ? "Accepted. Email notification was not sent."
+              : "Accepted. No email on file"
+        );
+      }
       if (updates.status === "received") {
         const updated: PledgeRecord = data;
         const email = getPledgeEmail(updated);
@@ -251,7 +268,7 @@ export default function AdminPledgesPage() {
           Pledges
         </h1>
         <p className="text-xs sm:text-sm text-[#4F5E4F] mt-1">
-          Review student food &amp; water pledges, mark received drop-offs, and publish to public dashboard pledges.
+          Accept student pledges, track received drop-offs, and publish them to the public dashboard.
         </p>
       </header>
 
@@ -266,8 +283,8 @@ export default function AdminPledgesPage() {
         </div>
       )}
 
-      {/* 4 Summary Metric Cards */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Summary Metric Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="rounded-2xl border border-[#756BAA]/15 bg-white/85 p-4 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Total Pledges
@@ -278,10 +295,18 @@ export default function AdminPledgesPage() {
         </div>
         <div className="rounded-2xl border border-[#756BAA]/15 bg-white/85 p-4 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#756BAA]">
-            Pending Drop-Off
+            Awaiting Drop-Off
           </p>
           <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#756BAA]">
             {counts.pending}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#608460]/20 bg-white/85 p-4 shadow-2xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#608460]">
+            Accepted
+          </p>
+          <p className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-[#608460]">
+            {pledges.filter((pledge) => pledge.status === "accepted").length}
           </p>
         </div>
         <div className="rounded-2xl border border-[#608460]/20 bg-white/85 p-4 shadow-2xs">
@@ -346,6 +371,11 @@ export default function AdminPledgesPage() {
         {(
           [
             { id: "pending", label: "Pending", count: counts.pending },
+            {
+              id: "accepted",
+              label: "Accepted",
+              count: pledges.filter((pledge) => pledge.status === "accepted").length,
+            },
             { id: "published", label: "Published", count: counts.published },
             { id: "received", label: "Received", count: counts.received },
             { id: "all", label: "All", count: counts.total },
@@ -381,7 +411,7 @@ export default function AdminPledgesPage() {
       {/* Structured Data Table Card */}
       <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-left">
+          <table className="w-full min-w-[980px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[#756BAA]/15 bg-[#FFFFEA]/70 text-[10px] font-extrabold uppercase tracking-wider text-[#4F5E4F]">
                 <th className="py-3.5 pl-5 pr-2 w-10">
@@ -394,24 +424,25 @@ export default function AdminPledgesPage() {
                   />
                 </th>
                 <th className="py-3.5 px-3">Name</th>
+                <th className="py-3.5 px-3">Email</th>
                 <th className="py-3.5 px-3">Facebook Link</th>
                 <th className="py-3.5 px-3">Donation Details</th>
-                <th className="py-3.5 px-3">Drop-Off</th>
-                <th className="py-3.5 px-3">Submitted</th>
-                <th className="py-3.5 pl-3 pr-5 text-right">Actions</th>
+                <th className="py-3.5 px-3 text-center">Drop-Off</th>
+                <th className="py-3.5 px-3 text-center">Submitted</th>
+                <th className="py-3.5 pl-3 pr-5 text-center">Actions</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-[#756BAA]/10 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                  <td colSpan={8} className="py-10 text-center text-xs text-[#4F5E4F]">
                     Loading pledges from database...
                   </td>
                 </tr>
               ) : filteredPledges.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                  <td colSpan={8} className="py-10 text-center text-xs text-[#4F5E4F]">
                     No pledges match your current filter.
                   </td>
                 </tr>
@@ -420,7 +451,13 @@ export default function AdminPledgesPage() {
                   const received = isReceivedState(pledge.status);
                   const isBusy = updatingId === pledge.id;
                   const fbUrl = normalizeFacebookUrl(pledge.contributorContact);
+                  const donorEmail = getPledgeEmail(pledge);
                   const isChecked = selectedIds.includes(pledge.id);
+                  const statusLabel = received
+                    ? "Received"
+                    : pledge.status === "accepted"
+                      ? "Accepted"
+                      : "Pending";
 
                   return (
                     <tr
@@ -445,20 +482,17 @@ export default function AdminPledgesPage() {
                         <div className="font-bold text-[#243024]">
                           {pledge.contributorName}
                         </div>
-                        {getPledgeEmail(pledge) && (
-                          <div className="mt-0.5 text-[10px] text-[#4F5E4F]">
-                            {getPledgeEmail(pledge)}
-                          </div>
-                        )}
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                               received
                                 ? "bg-[#C2D198]/55 text-[#243024]"
-                                : "bg-[#C0AAEA]/30 text-[#756BAA]"
+                                : pledge.status === "accepted"
+                                  ? "bg-[#608460]/15 text-[#608460]"
+                                  : "bg-[#C0AAEA]/30 text-[#756BAA]"
                             }`}
                           >
-                            {received ? "Received" : "Pending"}
+                            {statusLabel}
                           </span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -470,6 +504,17 @@ export default function AdminPledgesPage() {
                             {pledge.published ? "Published" : "Unpublished"}
                           </span>
                         </div>
+                      </td>
+
+                      {/* Donor Email */}
+                      <td className="py-3.5 px-3 align-middle">
+                        {donorEmail ? (
+                          <span className="block max-w-[190px] truncate text-[#4F5E4F]" title={donorEmail}>
+                            {donorEmail}
+                          </span>
+                        ) : (
+                          <span className="text-[#4F5E4F]/50">—</span>
+                        )}
                       </td>
 
                       {/* Facebook Link */}
@@ -511,12 +556,12 @@ export default function AdminPledgesPage() {
                       </td>
 
                       {/* Drop-Off */}
-                      <td className="py-3.5 px-3 align-middle text-[#243024] font-medium whitespace-nowrap">
+                      <td className="py-3.5 px-3 align-middle text-center text-[#243024] font-medium whitespace-nowrap">
                         {formatDateLabel(pledge.dropOffDate || pledge.dropOffWindow)}
                       </td>
 
                       {/* Submitted */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                      <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                         <div className="font-semibold text-[#243024]">
                           {formatDateLabel(pledge.createdAt)}
                         </div>
@@ -528,8 +573,8 @@ export default function AdminPledgesPage() {
                       </td>
 
                       {/* Compact Icon Actions (CSG Admin Style) */}
-                      <td className="py-3.5 pl-3 pr-5 align-middle">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 pl-3 pr-5 align-middle text-center">
+                        <div className="flex items-center justify-center gap-1.5">
                           {/* Publish / Unpublish Icon Button */}
                           <button
                             type="button"
@@ -560,8 +605,24 @@ export default function AdminPledgesPage() {
                             )}
                           </button>
 
-                          {/* Mark Received / Revert Pending Icon Button */}
-                          {!received ? (
+                          {/* Accept Pending Pledge */}
+                          {pledge.status === "pending" && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void patchPledge(pledge.id, { status: "accepted" })
+                              }
+                              title="Accept pledge and email the donor"
+                              aria-label={`Accept pledge from ${pledge.contributorName}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#608460]/25 bg-[#FFFFEA] text-[#608460] hover:bg-[#608460] hover:text-[#FFFFEA] transition cursor-pointer disabled:opacity-50"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+
+                          {/* Mark Accepted Drop-Off Received */}
+                          {pledge.status === "accepted" && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -574,7 +635,9 @@ export default function AdminPledgesPage() {
                             >
                               <PackageCheck className="h-3.5 w-3.5" />
                             </button>
-                          ) : (
+                          )}
+
+                          {received && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -589,8 +652,8 @@ export default function AdminPledgesPage() {
                             </button>
                           )}
 
-                          {/* Verify & Publish in One Click (when still unpublished or pending) */}
-                          {(!pledge.published || !received) && (
+                          {/* Verify & Publish Accepted Drop-Off */}
+                          {pledge.status === "accepted" && !pledge.published && (
                             <button
                               type="button"
                               disabled={isBusy}

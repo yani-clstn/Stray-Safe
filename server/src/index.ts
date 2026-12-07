@@ -118,7 +118,7 @@ const changePasswordSchema = z.object({
 });
 
 const contributionTypeSchema = z.enum(["supplies", "food", "water", "pledge"]);
-const pledgeStatusSchema = z.enum(["pending", "received", "verified", "restocked"]);
+const pledgeStatusSchema = z.enum(["pending", "accepted", "received", "verified", "restocked"]);
 const createContributionSchema = z.object({
   contributorName: z.string().trim().max(120).optional(),
   contributorContact: z.string().trim().max(160).optional(),
@@ -660,6 +660,7 @@ app.get("/api/admin/contributions", requireAdmin, asyncRoute(async (req, res) =>
        published_at AS "publishedAt",
        verified_by AS "verifiedBy",
        verified_at AS "verifiedAt",
+       accepted_emailed_at AS "acceptedEmailedAt",
        resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt"
      FROM contributions
@@ -730,6 +731,7 @@ app.patch("/api/admin/contributions/:id", requireAdmin, asyncRoute(async (req, r
        published_at AS "publishedAt",
        verified_by AS "verifiedBy",
        verified_at AS "verifiedAt",
+       accepted_emailed_at AS "acceptedEmailedAt",
        resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt"`,
     [nextStatus, nextPublished, adminEmail, contributionId.data],
@@ -742,6 +744,33 @@ app.patch("/api/admin/contributions/:id", requireAdmin, asyncRoute(async (req, r
 
   const row = updated.rows[0];
   const recipientEmail = extractRecipientEmail(row.email, row.contributorContact);
+  if (nextStatus === "accepted" && recipientEmail && !row.acceptedEmailedAt) {
+    try {
+      const sent = await sendBrevoEmail({
+        toEmail: recipientEmail,
+        toName: row.contributorName !== "Anonymous Supporter" ? row.contributorName : undefined,
+        subject: "Stray Safe Update: Your Donation Pledge Has Been Accepted",
+        htmlContent: `
+          <p>Hi ${row.contributorName || "there"},</p>
+          <p>Your donation pledge has been accepted. You may now drop off your contribution at the planned time.</p>
+          <p>Scheduled drop-off: <strong>${row.dropOffWindow}</strong></p>
+          <p>— Stray Safe Team</p>
+        `,
+        textContent: `Hi ${row.contributorName || "there"},\n\nYour donation pledge has been accepted. You may now drop off your contribution at the planned time.\nScheduled drop-off: ${row.dropOffWindow}\n\n— Stray Safe Team`,
+      });
+
+      if (sent) {
+        await pool.query(
+          "UPDATE contributions SET accepted_emailed_at = now() WHERE id = $1",
+          [contributionId.data],
+        );
+        row.acceptedEmailedAt = new Date().toISOString();
+      }
+    } catch (err) {
+      console.error("[Brevo] Error sending pledge acceptance email:", err);
+    }
+  }
+
   const isFulfilled =
     nextStatus !== null && ["received", "verified", "restocked"].includes(nextStatus);
 
