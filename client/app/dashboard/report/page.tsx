@@ -58,6 +58,7 @@ const ISSUE_CATEGORIES: {
 export default function StudentReportProblemPage() {
   const [reporterName, setReporterName] = useState("");
   const [contactInfo, setContactInfo] = useState("");
+  const [email, setEmail] = useState("");
   const [category, setCategory] = useState<IssueCategory>("Empty / Jammed Feeder");
   const [areaDetail, setAreaDetail] = useState("Beside CTMO Bldg. (CvSU Imus)");
   const [description, setDescription] = useState("");
@@ -76,11 +77,18 @@ export default function StudentReportProblemPage() {
       return;
     }
 
+    const trimmedEmail = email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const created = await submitStudentReportApi({
         reporterName,
         contactInfo,
+        email: trimmedEmail,
         category,
         areaDetail,
         description,
@@ -101,6 +109,7 @@ export default function StudentReportProblemPage() {
   const handleReset = () => {
     setSubmittedRef(null);
     setDescription("");
+    setEmail("");
     setErrorMsg(null);
   };
 
@@ -241,6 +250,27 @@ export default function StudentReportProblemPage() {
                 placeholder="Facebook link or email for follow-up"
                 className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none disabled:opacity-60"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="reporterEmail"
+                className="block text-xs font-bold text-[#243024]"
+              >
+                Email (optional)
+              </label>
+              <input
+                id="reporterEmail"
+                type="email"
+                disabled={submitting}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-[#756BAA]/20 bg-[#FFFFEA]/70 px-3.5 py-2 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none disabled:opacity-60"
+              />
+              <p className="text-[11px] text-[#4F5E4F]">
+                Get notified when your report is resolved
+              </p>
             </div>
           </div>
 

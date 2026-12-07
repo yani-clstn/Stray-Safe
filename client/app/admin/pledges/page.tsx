@@ -30,11 +30,13 @@ const syne = Syne({
 type PledgeStatus = "pending" | "received" | "verified" | "restocked";
 type StatusFilter = "pending" | "published" | "received" | "all";
 type DateFilter = "all" | "today" | "7d" | "30d";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface PledgeRecord {
   id: number;
   contributorName: string;
   contributorContact?: string | null;
+  email?: string | null;
   orgOrCourse: string;
   itemType: string;
   brandName: string;
@@ -45,6 +47,14 @@ interface PledgeRecord {
   status: PledgeStatus;
   published: boolean;
   createdAt?: string;
+  resolvedEmailedAt?: string | null;
+}
+
+function getPledgeEmail(pledge: PledgeRecord): string | null {
+  const email = pledge.email?.trim();
+  if (email) return email;
+  const contact = pledge.contributorContact?.trim();
+  return contact && EMAIL_PATTERN.test(contact) ? contact : null;
 }
 
 function isReceivedState(status: string): boolean {
@@ -93,6 +103,7 @@ export default function AdminPledgesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const loadPledges = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
@@ -155,6 +166,7 @@ export default function AdminPledgesPage() {
       const matchesQuery =
         !q ||
         item.contributorName.toLowerCase().includes(q) ||
+        (getPledgeEmail(item) ?? "").toLowerCase().includes(q) ||
         (item.contributorContact ?? "").toLowerCase().includes(q) ||
         item.orgOrCourse.toLowerCase().includes(q) ||
         item.itemType.toLowerCase().includes(q) ||
@@ -192,6 +204,7 @@ export default function AdminPledgesPage() {
   ) => {
     setUpdatingId(id);
     setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       const res = await fetch(`${API_BASE}/api/admin/contributions/${id}`, {
         method: "PATCH",
@@ -206,6 +219,19 @@ export default function AdminPledgesPage() {
       setPledges((prev) =>
         prev.map((item) => (item.id === id ? { ...item, ...data } : item))
       );
+      if (updates.status === "received") {
+        const updated: PledgeRecord = data;
+        const email = getPledgeEmail(updated);
+        setSuccessMessage(
+          updated.resolvedEmailedAt
+            ? email
+              ? `Received. Email sent to ${email}`
+              : "Received. Email sent."
+            : email
+              ? "Received. Email notification was not sent."
+              : "Received. No email on file"
+        );
+      }
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Could not update pledge."
@@ -232,6 +258,11 @@ export default function AdminPledgesPage() {
       {errorMessage && (
         <div className="rounded-2xl border border-[#756BAA]/40 bg-[#C0AAEA]/35 px-4 py-2.5 text-xs font-bold text-[#243024]">
           {errorMessage}
+        </div>
+      )}
+      {successMessage && (
+        <div className="rounded-2xl border border-[#608460]/30 bg-[#C2D198]/30 px-4 py-2.5 text-xs font-bold text-[#243024]">
+          {successMessage}
         </div>
       )}
 
@@ -414,6 +445,11 @@ export default function AdminPledgesPage() {
                         <div className="font-bold text-[#243024]">
                           {pledge.contributorName}
                         </div>
+                        {getPledgeEmail(pledge) && (
+                          <div className="mt-0.5 text-[10px] text-[#4F5E4F]">
+                            {getPledgeEmail(pledge)}
+                          </div>
+                        )}
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

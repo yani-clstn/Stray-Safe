@@ -41,6 +41,7 @@ function formatTime12Hour(time24: string): string {
 
 export default function DonatePage() {
   const [donorName, setDonorName] = useState("");
+  const [email, setEmail] = useState("");
   const [facebookLink, setFacebookLink] = useState("");
   const [foodCategory, setFoodCategory] = useState("Dry Kibble");
   const [weight, setWeight] = useState("");
@@ -80,6 +81,15 @@ export default function DonatePage() {
 
     if (!facebookLink.trim()) {
       setFeedback({ type: "error", message: "Please enter your Facebook account link." });
+      return;
+    }
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setFeedback({ type: "error", message: "Please enter your email address." });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setFeedback({ type: "error", message: "Please enter a valid email address." });
       return;
     }
     if (!weight.trim()) {
@@ -124,6 +134,7 @@ export default function DonatePage() {
         credentials: "include",
         body: JSON.stringify({
           contributorName: donorName.trim() || "Campus Supporter",
+          email: trimmedEmail,
           orgOrCourse: "Campus Supporter",
           facebookLink: facebookLink.trim(),
           contributionType: isWater ? "water" : "food",
@@ -145,6 +156,7 @@ export default function DonatePage() {
       }
 
       setDonorName("");
+      setEmail("");
       setFacebookLink("");
       setFoodCategory("Dry Kibble");
       setWeight("");
@@ -248,6 +260,28 @@ export default function DonatePage() {
                       placeholder="Optional (shown on pledge list)"
                       className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
                     />
+                  </div>
+
+                  {/* Email */}
+                  <div>
+                    <label
+                      htmlFor="donor-email"
+                      className="block text-xs font-semibold text-[#243024] mb-1.5"
+                    >
+                      Email <span className="text-[#756BAA]">*</span>
+                    </label>
+                    <input
+                      id="donor-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full rounded-xl border border-[#756BAA]/25 bg-[#FFFFEA]/70 px-4 py-2.5 text-xs sm:text-sm text-[#243024] placeholder:text-[#4F5E4F]/55 focus:border-[#756BAA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C0AAEA]/50 transition"
+                    />
+                    <p className="mt-1.5 text-[11px] text-[#4F5E4F]">
+                      Get notified when your pledge is received.
+                    </p>
                   </div>
 
                   {/* Facebook Account Link */}
@@ -595,7 +629,7 @@ export default function DonatePage() {
                 </strong>
                 , <strong className="font-bold text-[#756BAA]">Stray Safe</strong> collects and
                 processes the information you provide—such as your name, Facebook account link,
-                food pledge details, and optional notes—solely to coordinate, verify, and display
+                email address, food pledge details, and optional notes—solely to coordinate, verify, and display
                 your campus food donation pledge.
               </p>
 

@@ -7,6 +7,24 @@ interface SendEmailParams {
   textContent: string;
 }
 
+function isValidEmail(value: string | null | undefined): value is string {
+  if (!value) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+export function extractRecipientEmail(
+  explicitEmail?: string | null,
+  fallbackContact?: string | null,
+): string | null {
+  if (explicitEmail && isValidEmail(explicitEmail)) {
+    return explicitEmail.trim().toLowerCase();
+  }
+  if (fallbackContact && isValidEmail(fallbackContact)) {
+    return fallbackContact.trim().toLowerCase();
+  }
+  return null;
+}
+
 export async function sendBrevoEmail({
   toEmail,
   toName,

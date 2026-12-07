@@ -31,6 +31,7 @@ type ReportStatus = "open" | "acknowledged" | "resolved";
 type SeverityFilter = "all" | ReportSeverity;
 type StatusFilter = "all" | ReportStatus;
 type DateFilter = "all" | "today" | "7d" | "30d";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface StudentReportRecord {
   id: number;
@@ -38,6 +39,7 @@ interface StudentReportRecord {
   stationId: string | null;
   reporterName: string;
   contactInfo?: string | null;
+  email?: string | null;
   category: string;
   areaDetail: string;
   severity: ReportSeverity;
@@ -45,6 +47,14 @@ interface StudentReportRecord {
   description: string;
   archived: boolean;
   createdAt: string;
+  resolvedEmailedAt?: string | null;
+}
+
+function getReportEmail(report: StudentReportRecord): string | null {
+  const email = report.email?.trim();
+  if (email) return email;
+  const contactInfo = report.contactInfo?.trim();
+  return contactInfo && EMAIL_PATTERN.test(contactInfo) ? contactInfo : null;
 }
 
 function formatDateLabel(raw: string | null | undefined): string {
@@ -104,6 +114,8 @@ export default function AdminReportsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [reportToResolve, setReportToResolve] = useState<StudentReportRecord | null>(null);
+  const [notifyReporter, setNotifyReporter] = useState(true);
 
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -111,6 +123,7 @@ export default function AdminReportsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const loadReports = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
@@ -194,6 +207,7 @@ export default function AdminReportsPage() {
         item.category.toLowerCase().includes(q) ||
         item.areaDetail.toLowerCase().includes(q) ||
         item.reporterName.toLowerCase().includes(q) ||
+        (getReportEmail(item) ?? "").toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
         (item.stationId ?? "").toLowerCase().includes(q)
       );
@@ -222,10 +236,16 @@ export default function AdminReportsPage() {
 
   const patchReport = async (
     id: number,
-    updates: { severity?: ReportSeverity; status?: ReportStatus; archived?: boolean }
-  ) => {
+    updates: {
+      severity?: ReportSeverity;
+      status?: ReportStatus;
+      archived?: boolean;
+      notifyReporter?: boolean;
+    }
+  ): Promise<StudentReportRecord | null> => {
     setUpdatingId(id);
     setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       const res = await fetch(`${API_BASE}/api/admin/reports/${id}`, {
         method: "PATCH",
@@ -247,13 +267,32 @@ export default function AdminReportsPage() {
         const without = prev.filter((item) => item.id !== id);
         return updated.archived ? [updated, ...without] : without;
       });
+      return updated;
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Could not update report."
       );
+      return null;
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  const resolveSelectedReport = async () => {
+    if (!reportToResolve) return;
+    const updated = await patchReport(reportToResolve.id, {
+      status: "resolved",
+      notifyReporter,
+    });
+    if (!updated) return;
+
+    const email = getReportEmail(updated);
+    setSuccessMessage(
+      updated.resolvedEmailedAt
+        ? `Report resolved. Email sent${email ? ` to ${email}` : ""}.`
+        : "Report resolved. No email was sent."
+    );
+    setReportToResolve(null);
   };
 
   const handleExportCsv = () => {
@@ -337,6 +376,11 @@ export default function AdminReportsPage() {
       {errorMessage && (
         <div className="rounded-2xl border border-[#756BAA]/40 bg-[#C0AAEA]/35 px-4 py-2.5 text-xs font-bold text-[#243024]">
           {errorMessage}
+        </div>
+      )}
+      {successMessage && (
+        <div className="rounded-2xl border border-[#608460]/30 bg-[#C2D198]/30 px-4 py-2.5 text-xs font-bold text-[#243024]">
+          {successMessage}
         </div>
       )}
 
@@ -552,6 +596,11 @@ export default function AdminReportsPage() {
                         <div className="font-bold text-[#243024]">
                           {report.ticketCode} · {report.reporterName}
                         </div>
+                        {getReportEmail(report) && (
+                          <div className="mt-0.5 text-[10px] text-[#4F5E4F]">
+                            {getReportEmail(report)}
+                          </div>
+                        )}
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${statusBadgeClasses(
@@ -621,9 +670,10 @@ export default function AdminReportsPage() {
                           <button
                             type="button"
                             disabled={isBusy || report.status === "resolved"}
-                            onClick={() =>
-                              void patchReport(report.id, { status: "resolved" })
-                            }
+                            onClick={() => {
+                              setNotifyReporter(true);
+                              setReportToResolve(report);
+                            }}
                             title="Resolve report"
                             aria-label={`Resolve ${report.ticketCode}`}
                             className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer disabled:opacity-50 ${
@@ -673,6 +723,58 @@ export default function AdminReportsPage() {
           </table>
         </div>
       </section>
+
+      {reportToResolve && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resolve-report-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#243024]/45 px-4 py-6"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#756BAA]/20 bg-[#FFFFEA] p-5 shadow-xl text-[#243024]">
+            <h2 id="resolve-report-title" className="text-base font-bold">
+              Mark report resolved?
+            </h2>
+            <p className="mt-1 text-xs text-[#4F5E4F]">
+              {reportToResolve.ticketCode} · {reportToResolve.reporterName}
+            </p>
+            <label className="mt-4 flex items-start gap-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={notifyReporter}
+                disabled={!getReportEmail(reportToResolve)}
+                onChange={(event) => setNotifyReporter(event.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#608460]"
+              />
+              <span>
+                Email the reporter that this is resolved
+                {!getReportEmail(reportToResolve) && (
+                  <span className="mt-1 block font-normal text-[#4F5E4F]">
+                    No email on file
+                  </span>
+                )}
+              </span>
+            </label>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReportToResolve(null)}
+                className="rounded-lg border border-[#756BAA]/20 px-3 py-2 text-xs font-bold text-[#4F5E4F] hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={updatingId === reportToResolve.id}
+                onClick={() => void resolveSelectedReport()}
+                className="rounded-lg bg-[#608460] px-3 py-2 text-xs font-bold text-[#FFFFEA] hover:bg-[#527252] disabled:opacity-50"
+              >
+                {updatingId === reportToResolve.id ? "Resolving..." : "Resolve"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

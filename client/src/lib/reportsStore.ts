@@ -25,6 +25,7 @@ export interface StationAlertItem {
 export interface StudentReportPayload {
   reporterName?: string;
   contactInfo?: string;
+  email?: string;
   category: IssueCategory;
   areaDetail: string;
   description: string;
@@ -37,6 +38,7 @@ export interface BackendStudentReport {
   stationId: string | null;
   reporterName: string;
   contactInfo: string | null;
+  email?: string | null;
   category: IssueCategory;
   areaDetail: string;
   severity: Severity;
