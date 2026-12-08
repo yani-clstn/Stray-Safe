@@ -58,13 +58,13 @@ export default function LocationPage() {
           {/* Compact Outer Map Card */}
           <div className="rounded-3xl border border-[#756BAA]/25 bg-gradient-to-br from-[#C0AAEA]/30 via-white/80 to-[#C2D198]/30 p-3 sm:p-4 shadow-sm backdrop-blur-md">
             <div className="rounded-2xl border border-[#756BAA]/15 bg-[#FFFFEA]/85 p-3 sm:p-4">
-              {/* Responsive Layout: Stacked on mobile, compact 4-column proportion on desktop */}
-              <div className="grid grid-cols-1 lg:grid-cols-[96px_1fr_156px_96px] gap-3 items-stretch">
+              {/* Two-column map on phones, expanded four-column map on desktop */}
+              <div className="grid grid-cols-2 lg:grid-cols-[96px_1fr_156px_96px] gap-3 items-stretch">
                 {/* 1. New Building (Left) */}
                 <button
                   type="button"
                   onClick={() => setSelectedLandmark("new-bldg")}
-                  className={`min-h-[52px] lg:min-h-[250px] rounded-xl border px-2.5 py-3 flex items-center justify-center transition cursor-pointer ${
+                  className={`min-h-[88px] lg:min-h-[250px] rounded-xl border px-2.5 py-3 flex items-center justify-center transition cursor-pointer ${
                     selectedLandmark === "new-bldg"
                       ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
                       : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
@@ -75,12 +75,27 @@ export default function LocationPage() {
                   </span>
                 </button>
 
+                {/* Old Building */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedLandmark("old-bldg")}
+                  className={`min-h-[88px] lg:order-4 lg:min-h-[250px] rounded-xl border px-2.5 py-3 flex items-center justify-center transition cursor-pointer ${
+                    selectedLandmark === "old-bldg"
+                      ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
+                      : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
+                  }`}
+                >
+                  <span className="lg:-rotate-90 lg:whitespace-nowrap text-xs font-bold text-[#608460]">
+                    Old Building
+                  </span>
+                </button>
+
                 {/* 2. Center Column: Campus Gymnasium on top, Station + CTMO Bldg below */}
-                <div className="flex flex-col gap-3">
+                <div className="contents lg:order-2 lg:flex lg:flex-col lg:gap-3">
                   <button
                     type="button"
                     onClick={() => setSelectedLandmark("gym")}
-                    className={`min-h-[112px] sm:min-h-[144px] rounded-xl border p-4 flex items-center justify-center transition cursor-pointer ${
+                    className={`col-span-2 min-h-[112px] sm:min-h-[144px] lg:col-span-1 rounded-xl border p-4 flex items-center justify-center transition cursor-pointer ${
                       selectedLandmark === "gym"
                         ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
                         : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
@@ -91,7 +106,7 @@ export default function LocationPage() {
                     </span>
                   </button>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="col-span-2 grid grid-cols-2 gap-3 lg:col-span-1">
                     {/* Stray Safe Station */}
                     <button
                       type="button"
@@ -128,7 +143,7 @@ export default function LocationPage() {
                 </div>
 
                 {/* 3. Campus Gates (Top & Bottom) + Main Walkway */}
-                <div className="flex flex-col justify-between gap-2.5">
+                <div className="col-span-2 flex flex-col justify-between gap-2.5 lg:order-3 lg:col-span-1">
                   <button
                     type="button"
                     onClick={() => setSelectedLandmark("gates")}
@@ -159,21 +174,6 @@ export default function LocationPage() {
                     Campus Gate
                   </button>
                 </div>
-
-                {/* 4. Old Building (Right) */}
-                <button
-                  type="button"
-                  onClick={() => setSelectedLandmark("old-bldg")}
-                  className={`min-h-[52px] lg:min-h-[250px] rounded-xl border px-2.5 py-3 flex items-center justify-center transition cursor-pointer ${
-                    selectedLandmark === "old-bldg"
-                      ? "border-[#756BAA] bg-white ring-2 ring-[#C0AAEA]/60"
-                      : "border-[#756BAA]/20 bg-white/95 hover:border-[#756BAA]/45 hover:bg-white"
-                  }`}
-                >
-                  <span className="lg:-rotate-90 lg:whitespace-nowrap text-xs font-bold text-[#608460]">
-                    Old Building
-                  </span>
-                </button>
               </div>
             </div>
           </div>
