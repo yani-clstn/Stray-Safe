@@ -6,7 +6,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { Pool } from "pg";
+
 import { z } from "zod";
 import {
   clearSession,
@@ -17,9 +17,19 @@ import {
   setSession,
 } from "./auth.js";
 import { extractRecipientEmail, sendBrevoEmail } from "./lib/brevo.js";
+import { pool } from "./db.js";
 
-dotenv.config({ path: path.resolve(process.cwd(), "server/.env") });
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
+
+try {
+  if (process.env.DATABASE_URL) {
+    console.log("[DB] Target host:", new URL(process.env.DATABASE_URL).hostname);
+  } else {
+    console.warn("[DB] DATABASE_URL is missing or empty");
+  }
+} catch {
+  console.warn("[DB] DATABASE_URL is not a valid URL");
+}
 
 if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET?.trim()) {
   throw new Error("BETTER_AUTH_SECRET must be configured in production.");
@@ -56,12 +66,6 @@ const apiLimiter = rateLimit({
 });
 
 app.use("/api", apiLimiter);
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === "production" || process.env.DATABASE_URL?.includes("neon.tech")
-    ? { rejectUnauthorized: false } : false,
-});
 
 const stationIdSchema = z.string().regex(/^[a-zA-Z0-9_-]+$/);
 const commandSchema = z.object({
@@ -103,6 +107,7 @@ const updateStudentReportSchema = z.object({
   severity: reportSeveritySchema.optional(),
   status: reportStatusSchema.optional(),
   archived: z.boolean().optional(),
+  notifyReporter: z.boolean().default(true),
 });
 const updateAdminProfileSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120, "Name is too long"),
@@ -111,8 +116,9 @@ const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
   newPassword: z.string().min(8, "New password must be at least 8 characters").max(128),
 });
+
 const contributionTypeSchema = z.enum(["supplies", "food", "water", "pledge"]);
-const pledgeStatusSchema = z.enum(["pending", "received", "verified", "restocked"]);
+const pledgeStatusSchema = z.enum(["pending", "accepted", "received", "verified", "restocked"]);
 const createContributionSchema = z.object({
   contributorName: z.string().trim().max(120).optional(),
   contributorContact: z.string().trim().max(160).optional(),
@@ -654,6 +660,7 @@ app.get("/api/admin/contributions", requireAdmin, asyncRoute(async (req, res) =>
        published_at AS "publishedAt",
        verified_by AS "verifiedBy",
        verified_at AS "verifiedAt",
+       accepted_emailed_at AS "acceptedEmailedAt",
        resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt"
      FROM contributions
@@ -724,6 +731,7 @@ app.patch("/api/admin/contributions/:id", requireAdmin, asyncRoute(async (req, r
        published_at AS "publishedAt",
        verified_by AS "verifiedBy",
        verified_at AS "verifiedAt",
+       accepted_emailed_at AS "acceptedEmailedAt",
        resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt"`,
     [nextStatus, nextPublished, adminEmail, contributionId.data],
@@ -736,6 +744,33 @@ app.patch("/api/admin/contributions/:id", requireAdmin, asyncRoute(async (req, r
 
   const row = updated.rows[0];
   const recipientEmail = extractRecipientEmail(row.email, row.contributorContact);
+  if (nextStatus === "accepted" && recipientEmail && !row.acceptedEmailedAt) {
+    try {
+      const sent = await sendBrevoEmail({
+        toEmail: recipientEmail,
+        toName: row.contributorName !== "Anonymous Supporter" ? row.contributorName : undefined,
+        subject: "Stray Safe Update: Your Donation Pledge Has Been Accepted",
+        htmlContent: `
+          <p>Hi ${row.contributorName || "there"},</p>
+          <p>Your donation pledge has been accepted. You may now drop off your contribution at the planned time.</p>
+          <p>Scheduled drop-off: <strong>${row.dropOffWindow}</strong></p>
+          <p>— Stray Safe Team</p>
+        `,
+        textContent: `Hi ${row.contributorName || "there"},\n\nYour donation pledge has been accepted. You may now drop off your contribution at the planned time.\nScheduled drop-off: ${row.dropOffWindow}\n\n— Stray Safe Team`,
+      });
+
+      if (sent) {
+        await pool.query(
+          "UPDATE contributions SET accepted_emailed_at = now() WHERE id = $1",
+          [contributionId.data],
+        );
+        row.acceptedEmailedAt = new Date().toISOString();
+      }
+    } catch (err) {
+      console.error("[Brevo] Error sending pledge acceptance email:", err);
+    }
+  }
+
   const isFulfilled =
     nextStatus !== null && ["received", "verified", "restocked"].includes(nextStatus);
 
@@ -1095,7 +1130,12 @@ app.patch("/api/admin/reports/:id", requireAdmin, asyncRoute(async (req, res) =>
   const row = updated.rows[0];
   const recipientEmail = extractRecipientEmail(row.email, row.contactInfo);
 
-  if (parsed.data.status === "resolved" && recipientEmail && !row.resolvedEmailedAt) {
+  if (
+    parsed.data.status === "resolved" &&
+    parsed.data.notifyReporter &&
+    recipientEmail &&
+    !row.resolvedEmailedAt
+  ) {
     try {
       const sent = await sendBrevoEmail({
         toEmail: recipientEmail,
