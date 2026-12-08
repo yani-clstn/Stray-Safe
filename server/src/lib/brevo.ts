@@ -7,21 +7,18 @@ interface SendEmailParams {
   textContent: string;
 }
 
-function isValidEmail(value: string | null | undefined): value is string {
-  if (!value) return false;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-}
-
 export function extractRecipientEmail(
-  explicitEmail?: string | null,
-  fallbackContact?: string | null,
+  email: string | null | undefined,
+  contact: string | null | undefined,
 ): string | null {
-  if (explicitEmail && isValidEmail(explicitEmail)) {
-    return explicitEmail.trim().toLowerCase();
+  const emailPattern =
+    /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+/i;
+
+  for (const value of [email, contact]) {
+    const match = value?.match(emailPattern)?.[0];
+    if (match) return match;
   }
-  if (fallbackContact && isValidEmail(fallbackContact)) {
-    return fallbackContact.trim().toLowerCase();
-  }
+
   return null;
 }
 

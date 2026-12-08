@@ -5,7 +5,7 @@ const scriptFont = Great_Vibes({ subsets: ["latin"], weight: "400" });
 
 const developers = [
   {
-    name: "Angel Roselyn H. Cabanal",
+    name: "Angel Roselyn H. Cabañal",
     role: "Backend Developer",
     description: "Maintains API and routes integration...",
   },
@@ -15,7 +15,7 @@ const developers = [
     description: "Maintains user interface...",
   },
   {
-    name: "Carl Jericho Q. Ordonez",
+    name: "Carl Jericho Q. Ordoñez",
     role: "Hardware & Embedded Systems Developer",
     description: "Maintains hardware integrations...",
   },
