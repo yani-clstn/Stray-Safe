@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
@@ -120,19 +120,50 @@ const STARS = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-function getInterpolatedStage(progress: number): StagePreset {
-  if (progress < 30) return STAGES[0];
-  if (progress < 60) return STAGES[1];
-  if (progress < 84) return STAGES[2];
+function getCurrentStage(date: Date): StagePreset {
+  const hour = date.getHours();
+
+  if (hour >= 5 && hour < 11) return STAGES[0];
+  if (hour >= 11 && hour < 17) return STAGES[1];
+  if (hour >= 17 && hour < 19) return STAGES[2];
+  
   return STAGES[3];
 }
 
 export default function HomePage() {
-  const [timeline, setTimeline] = useState<number>(16);
+  const [currentTime, setCurrentTime] = useState<Date>(
+    () => new Date()
+  );
+
   const [dogHappyCount, setDogHappyCount] = useState(0);
   const [catTwitchCount, setCatTwitchCount] = useState(0);
 
-  const stage = useMemo(() => getInterpolatedStage(timeline), [timeline]);
+  // Automatically update the clock every second
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Calculate actual time progress throughout the day
+  const timeline =
+    ((currentTime.getHours() * 60 + currentTime.getMinutes()) / 1440) * 100;
+
+  // Automatically determine the current sky stage
+  const stage = useMemo(
+    () => getCurrentStage(currentTime),
+    [currentTime]
+  );
+
+  // Display actual local time
+  const actualTime = currentTime.toLocaleTimeString("en-PH", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
 
   const orbXPercent = 10 + (timeline / 100) * 80;
   const arcHeightOffset = Math.sin((timeline / 100) * Math.PI) * 115;
@@ -244,14 +275,14 @@ export default function HomePage() {
               const Icon = item.Icon;
               const active = stage.id === item.id;
               return (
-                <motion.button
+                <motion.div
                   key={item.id}
-                  type="button"
+                  // type="button"
                   aria-label={item.label}
                   title={item.label}
-                  whileHover={{ scale: 1.08 }}
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => setTimeline(item.progress)}
+                  // whileHover={{ scale: 1.08 }}
+                  // whileTap={{ scale: 0.94 }}
+                  // onClick={() => setTimeline(item.progress)}
                   className={`relative h-8 w-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     active
                       ? "bg-[#756BAA] text-[#FFFFEA] shadow-2xs"
@@ -261,7 +292,7 @@ export default function HomePage() {
                   }`}
                 >
                   <Icon className="h-4 w-4" />
-                </motion.button>
+                </motion.div>
               );
             })}
           </div>
@@ -273,15 +304,16 @@ export default function HomePage() {
                 : "bg-white/75 text-[#243024] border-[#756BAA]/20"
             }`}
           >
-            <span className="tabular-nums">{stage.timeStr}</span>
+            <span className="tabular-nums whitespace-nowrap">{actualTime}</span>
             <input
-              aria-label="Day to night time scrubber"
+              aria-label="Automatic day to night progress"
               type="range"
               min={0}
               max={100}
               value={timeline}
-              onChange={(e) => setTimeline(Number(e.target.value))}
-              className="w-24 sm:w-32 accent-[#756BAA] cursor-pointer"
+              readOnly
+              tabIndex={-1}
+              className="w-24 sm:w-32 accent-[#756BAA] cursor-default pointer-events-none"
             />
           </div>
         </div>
