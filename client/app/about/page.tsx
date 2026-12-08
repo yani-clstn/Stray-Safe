@@ -358,10 +358,18 @@ export default function AboutPage() {
               }}
               className="rounded-[2rem] border backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4 transition-colors duration-700"
             >
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#C0AAEA]/30 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#3C345F]">
-                <PawPrint className="h-3.5 w-3.5" />
-                <span>The Challenge</span>
-              </div>
+            <div
+              style={{
+                color: isNight ? "#3C345F" : "#756BAA",
+                backgroundColor: isNight
+                  ? "rgba(192,170,234,0.30)"
+                  : "rgba(192,170,234,0.30)",
+              }}
+              className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase transition-colors duration-700"
+            >
+              <PawPrint className="h-3.5 w-3.5" />
+              <span>The Challenge</span>
+            </div>
 
               <h2
                 style={{ color: sky.text }}
@@ -400,7 +408,15 @@ export default function AboutPage() {
                 }}
                 className="rounded-[2rem] border backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4 transition-colors duration-700"
               >
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#608460]/45 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#C2D198]">
+              <div
+                style={{
+                  color: isNight ? "#C2D198" : "#608460",
+                  backgroundColor: isNight
+                    ? "rgba(96,132,96,0.45)"
+                    : "rgba(194,209,152,0.45)",
+                }}
+                className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase transition-colors duration-700"
+              >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Our Solution</span>
               </div>
