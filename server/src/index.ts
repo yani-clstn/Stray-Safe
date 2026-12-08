@@ -6,6 +6,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import { Pool } from "pg";
 
 import { z } from "zod";
 import {
@@ -17,9 +18,16 @@ import {
   setSession,
 } from "./auth.js";
 import { extractRecipientEmail, sendBrevoEmail } from "./lib/brevo.js";
-import { pool } from "./db.js";
 
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl:
+    process.env.NODE_ENV === "production" || process.env.DATABASE_URL?.includes("neon.tech")
+      ? { rejectUnauthorized: false }
+      : false,
+});
 
 try {
   if (process.env.DATABASE_URL) {
