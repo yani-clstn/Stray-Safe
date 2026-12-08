@@ -358,7 +358,7 @@ export default function AboutPage() {
               }}
               className="rounded-[2rem] border backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4 transition-colors duration-700"
             >
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#C0AAEA]/30 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#756BAA]">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#C0AAEA]/30 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#3C345F]">
                 <PawPrint className="h-3.5 w-3.5" />
                 <span>The Challenge</span>
               </div>
@@ -400,7 +400,7 @@ export default function AboutPage() {
                 }}
                 className="rounded-[2rem] border backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4 transition-colors duration-700"
               >
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#C2D198]/45 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#608460]">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#608460]/45 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#C2D198]">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Our Solution</span>
               </div>
