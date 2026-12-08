@@ -115,17 +115,17 @@ export default function StudentReportProblemPage() {
 
   return (
     <div
-      className={`${greatVibes.variable} ${syne.variable} min-h-full text-[#243024] space-y-6`}
+      className={`${greatVibes.variable} ${syne.variable} min-h-full space-y-6`}
     >
       {/* Header */}
       <div className="space-y-1">
-        <h1 className="font-[family-name:var(--font-syne)] text-2xl sm:text-4xl font-bold text-[#608460]">
+        <h1 className="ss-page-title font-[family-name:var(--font-syne)] text-2xl sm:text-4xl text-[var(--time-secondary)]">
           Report a{" "}
-          <span className="font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA]">
+          <span className="ss-page-script font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl text-[var(--time-accent)]">
             Problem
           </span>
         </h1>
-        <p className="text-xs sm:text-sm text-[#4F5E4F]">
+        <p className="text-xs sm:text-sm text-[var(--time-muted)]">
           Spotted an issue at the campus feeding station or a stray needing help?
           Let the team know.
         </p>
@@ -133,7 +133,7 @@ export default function StudentReportProblemPage() {
 
       {/* Confirmation State */}
       {submittedRef ? (
-        <div className="rounded-3xl border border-[#608460]/35 bg-white/95 p-6 sm:p-8 shadow-xs space-y-4">
+        <div className="ss-time-card rounded-3xl border border-[#608460]/35 bg-white/95 p-6 sm:p-8 shadow-xs space-y-4">
           <div className="flex items-start gap-3.5">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#C2D198]/55 text-[#243024]">
               <CheckCircle2 className="h-5 w-5 text-[#608460]" />
@@ -154,7 +154,7 @@ export default function StudentReportProblemPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#FFFFEA] border border-[#756BAA]/15 p-4 text-xs text-[#4F5E4F] space-y-1">
+          <div className="ss-time-card rounded-2xl bg-[#FFFFEA] border border-[#756BAA]/15 p-4 text-xs text-[#4F5E4F] space-y-1">
             <p className="font-semibold text-[#243024]">What you submitted:</p>
             <p className="italic">&ldquo;{description}&rdquo;</p>
           </div>
@@ -173,7 +173,7 @@ export default function StudentReportProblemPage() {
         /* Report Form Card */
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl border border-[#756BAA]/20 bg-white/95 p-5 sm:p-7 shadow-xs space-y-6"
+          className="ss-time-card rounded-3xl border border-[#756BAA]/20 bg-white/95 p-5 sm:p-7 shadow-xs space-y-6"
         >
           {/* Category Picker */}
           <div className="space-y-2.5">

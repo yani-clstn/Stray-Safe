@@ -105,6 +105,61 @@
     #FFFFEA;
 }
 
+.time-theme-canvas {
+  background:
+    radial-gradient(ellipse at 16% 18%, var(--time-glow-one), transparent 48%),
+    radial-gradient(ellipse at 84% 78%, var(--time-glow-two), transparent 54%),
+    linear-gradient(
+      180deg,
+      var(--time-sky-top) 0%,
+      var(--time-sky-mid) 56%,
+      var(--time-sky-bottom) 100%
+    );
+  color: var(--time-text);
+  transition: background 1s ease, color 1s ease;
+}
+
+.time-theme-canvas .ss-time-card {
+  background-color: var(--time-card) !important;
+  background-image: none !important;
+  border-color: var(--time-border) !important;
+  color: var(--time-text);
+  backdrop-filter: blur(14px);
+  transition: background-color 700ms ease, border-color 700ms ease,
+    color 700ms ease;
+}
+
+.time-theme-canvas .ss-time-card:hover {
+  border-color: var(--time-accent) !important;
+}
+
+.time-theme-canvas .ss-time-card[data-selected="true"] {
+  background-color: var(--time-soft-accent) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#243024]"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-900"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-800"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-slate-100"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-text) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#4F5E4F]"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-700"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-500"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-400"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-slate-400"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-muted) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#608460]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-secondary) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#756BAA]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-accent) !important;
+}
+
 @layer base {
   body {
     background:
@@ -113,7 +168,43 @@
       #FFFFEA;
     color: var(--ss-ink, #243024);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
+    font-kerning: normal;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-syne), 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  p {
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  .ss-page-title {
+    font-family: var(--font-syne), 'Inter', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .ss-page-script {
+    display: inline-block;
+    font-family: var(--font-script), cursive;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 0.95;
   }
 }
 
@@ -171,7 +262,7 @@
 
 body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.01em; /* Gives a tighter, modern UI feel */
+    letter-spacing: 0;
   }
 
   code, pre {

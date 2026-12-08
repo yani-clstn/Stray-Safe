@@ -192,7 +192,7 @@ export default function DonatePage() {
 
   return (
     <div
-      className={`${greatVibes.variable} ${syne.variable} min-h-screen flex flex-col bg-[#FFFFEA] text-[#243024]`}
+      className={`${greatVibes.variable} ${syne.variable} min-h-screen flex flex-col`}
     >
       {/* Main Page Section with Soft Purple + Ivory + Green Backdrop */}
       <section className="relative flex-1 px-4 sm:px-8 py-8 md:py-10">
@@ -207,26 +207,26 @@ export default function DonatePage() {
               backgroundImage: "url('/images/stray-safe-volunteer-dog.jpg')",
             }}
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-[#C0AAEA]/35 via-[#FFFFEA]/90 to-[#C2D198]/35" />
-          <div className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#C0AAEA]/35 blur-3xl" />
-          <div className="absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-[#C2D198]/40 blur-3xl" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_18%_20%,var(--time-glow-one),transparent_52%),radial-gradient(ellipse_at_82%_78%,var(--time-glow-two),transparent_55%)]" />
+          <div className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[var(--time-glow-one)] blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-[var(--time-glow-two)] blur-3xl" />
         </div>
 
         <div className="relative z-10 mx-auto w-full max-w-[1060px] space-y-7">
-          <h1 className="font-[family-name:var(--font-syne)] text-2xl sm:text-4xl font-bold tracking-tight text-[#608460]">
+          <h1 className="ss-page-title text-2xl sm:text-4xl text-[var(--time-secondary)]">
             Small contributions make a{" "}
-            <span className="font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA] ml-0.5">
+            <span className="ss-page-script ml-0.5 font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl text-[var(--time-accent)]">
               difference.
             </span>
           </h1>
-          <p className="max-w-xl text-xs sm:text-sm text-[#4F5E4F]">
+          <p className="max-w-xl text-xs leading-relaxed text-[var(--time-muted)] sm:text-sm">
             Pledge food for our campus stray station. Every pledge is shown transparently.
           </p>
 
           {/* Two-Column Content Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column: Pledge a Food Donation Form Card */}
-            <div className="lg:col-span-7 rounded-3xl border border-[#756BAA]/25 bg-white/90 backdrop-blur-md p-6 sm:p-7 shadow-sm">
+            <div className="ss-time-card lg:col-span-7 rounded-3xl border border-[#756BAA]/25 bg-white/90 backdrop-blur-md p-6 sm:p-7 shadow-sm">
               {!submitted && (
                 <h2 className="text-center text-base font-bold text-[#243024] mb-5">
                   Pledge a Food Donation
@@ -492,7 +492,7 @@ export default function DonatePage() {
             </div>
 
             {/* Right Column: Sticky Drop-Off Guidelines & Live Pledge Preview Card */}
-            <aside className="lg:col-span-5 lg:sticky lg:top-24 rounded-3xl border border-[#756BAA]/25 bg-white/95 p-6 sm:p-7 shadow-sm space-y-5">
+            <aside className="ss-time-card lg:col-span-5 lg:sticky lg:top-24 rounded-3xl border border-[#756BAA]/25 bg-white/95 p-6 sm:p-7 shadow-sm space-y-5">
               <h2 className="text-center text-base font-bold text-[#243024]">
                 Drop-Off Guidelines
               </h2>
@@ -517,7 +517,7 @@ export default function DonatePage() {
               </div>
 
               {/* Live Reflection of What the User Will Be Donating */}
-              <div className="rounded-2xl border border-[#C0AAEA]/55 bg-[#FFFFEA] p-4 space-y-2.5">
+              <div className="ss-time-card rounded-2xl border border-[#C0AAEA]/55 bg-[#FFFFEA] p-4 space-y-2.5">
                 <div className="flex items-center gap-2">
                   <PackageCheck className="h-4 w-4 text-[#756BAA] shrink-0" />
                   <p className="text-xs font-bold text-[#756BAA]">
@@ -598,7 +598,7 @@ export default function DonatePage() {
           aria-labelledby="privacy-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#243024]/45 backdrop-blur-xs px-4 py-6"
         >
-          <div className="relative w-full max-w-lg rounded-3xl border border-[#756BAA]/30 bg-[#FFFFEA] p-6 sm:p-7 shadow-xl text-[#243024]">
+          <div className="ss-time-card relative w-full max-w-lg rounded-3xl border border-[#756BAA]/30 bg-[#FFFFEA] p-6 sm:p-7 shadow-xl text-[#243024]">
             {/* Close Button */}
             <button
               type="button"

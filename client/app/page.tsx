@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +13,7 @@ import {
   Sparkles,
   PawPrint,
 } from "lucide-react";
+import { getCampusHour, useTimeTheme } from "@/components/TimeThemeProvider";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -120,18 +121,9 @@ const STARS = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-function getCurrentStage(date: Date): StagePreset {
-  const hour = date.getHours();
-
-  if (hour >= 5 && hour < 11) return STAGES[0];
-  if (hour >= 11 && hour < 17) return STAGES[1];
-  if (hour >= 17 && hour < 19) return STAGES[2];
-  
-  return STAGES[3];
-}
-
 export default function HomePage() {
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
+  const { stage: skyStage } = useTimeTheme();
 
   const [dogHappyCount, setDogHappyCount] = useState(0);
   const [catTwitchCount, setCatTwitchCount] = useState(0);
@@ -153,18 +145,15 @@ export default function HomePage() {
 
   // Calculate actual time progress throughout the day
   const timeline = currentTime
-    ? ((currentTime.getHours() * 60 + currentTime.getMinutes()) / 1440) * 100
+    ? ((getCampusHour(currentTime) * 60 + currentTime.getMinutes()) / 1440) * 100
     : 16;
 
-  // Automatically determine the current sky stage
-  const stage = useMemo(
-    () => (currentTime ? getCurrentStage(currentTime) : STAGES[0]),
-    [currentTime]
-  );
+  const stage = STAGES.find((preset) => preset.id === skyStage) ?? STAGES[0];
 
   // Display actual local time
   const actualTime = currentTime
     ? currentTime.toLocaleTimeString("en-PH", {
+      timeZone: "Asia/Manila",
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
@@ -183,7 +172,7 @@ export default function HomePage() {
 
   return (
     <div
-      className={`${greatVibes.variable} ${syne.variable} min-h-screen bg-[#FFFFEA] text-[#243024] overflow-x-clip`}
+      className={`${greatVibes.variable} ${syne.variable} min-h-screen overflow-x-clip`}
     >
       <section className="relative min-h-[600px] sm:min-h-[650px] flex flex-col justify-between overflow-hidden border-b border-[#756BAA]/20">
         {/* 1. Dynamic Sky Gradient Backdrop */}
@@ -332,7 +321,7 @@ export default function HomePage() {
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE }}
-              className="font-[family-name:var(--font-syne)] text-4xl sm:text-5xl lg:text-[3.55rem] font-extrabold tracking-tight leading-[1.05]"
+              className="ss-page-title font-[family-name:var(--font-syne)] text-4xl sm:text-5xl lg:text-[3.55rem] font-extrabold"
             >
               <span
                 className={`block transition-colors duration-500 ${
@@ -348,7 +337,7 @@ export default function HomePage() {
               >
                 for{" "}
                 <span
-                  className={`font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl lg:text-[4.3rem] font-normal transition-colors duration-500 ${
+                  className={`ss-page-script font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl lg:text-[4.3rem] transition-colors duration-500 ${
                     isDark ? "text-[#C0AAEA]" : "text-[#756BAA]"
                   }`}
                 >

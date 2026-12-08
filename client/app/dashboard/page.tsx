@@ -151,7 +151,7 @@ export default function PublicDashboardOverviewPage() {
     hoveredChartIndex === null ? null : chartPoints[hoveredChartIndex];
 
   return (
-    <div className="space-y-6 text-[#243024]">
+    <div className="space-y-6">
       {/* Greeting Header */}
       <motion.div
         initial={prefersReducedMotion ? false : "hidden"}
@@ -159,13 +159,13 @@ export default function PublicDashboardOverviewPage() {
         variants={entranceVariants}
         transition={{ duration: 0.45, ease: "easeOut" }}
       >
-        <h1 className="font-syne text-2xl sm:text-4xl font-bold text-[#608460] tracking-tight">
+        <h1 className="ss-page-title font-syne text-2xl sm:text-4xl text-[var(--time-secondary)]">
           {greeting},{" "}
-          <span className="font-great-vibes text-4xl sm:text-5xl font-normal text-[#756BAA]">
+          <span className="ss-page-script font-great-vibes text-4xl sm:text-5xl text-[var(--time-accent)]">
             Bayaning Kabsuhenyo!
           </span>
         </h1>
-        <p className="mt-1 text-xs sm:text-sm text-[#4F5E4F]">
+        <p className="mt-1 text-xs sm:text-sm text-[var(--time-muted)]">
           {isBeyondCampusHours
             ? "Beyond campus hours, check again tomorrow."
             : "Live status from the automated Stray Safe feeding station."}
@@ -183,7 +183,7 @@ export default function PublicDashboardOverviewPage() {
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
           whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-          className="bg-white rounded-3xl p-6 shadow-sm border border-black/5 flex flex-col justify-between"
+          className="ss-time-card bg-white rounded-3xl p-6 shadow-sm border border-black/5 flex flex-col justify-between"
         >
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -224,7 +224,7 @@ export default function PublicDashboardOverviewPage() {
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
           whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-          className="bg-white rounded-3xl p-6 shadow-sm border border-black/5 flex flex-col justify-between"
+          className="ss-time-card bg-white rounded-3xl p-6 shadow-sm border border-black/5 flex flex-col justify-between"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="font-syne text-sm font-bold text-[#243024] leading-snug">
@@ -255,7 +255,7 @@ export default function PublicDashboardOverviewPage() {
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
           whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-          className="bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
+          className="ss-time-card bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
         >
           <div className="flex items-start justify-between">
             <span className="font-syne text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
@@ -278,7 +278,7 @@ export default function PublicDashboardOverviewPage() {
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
           whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-          className="bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
+          className="ss-time-card bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
         >
           <div className="flex items-start justify-between">
             <span className="font-syne text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
@@ -301,7 +301,7 @@ export default function PublicDashboardOverviewPage() {
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
           whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-          className="bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
+          className="ss-time-card bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
         >
           <div className="flex items-start justify-between">
             <span className="font-syne text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F] leading-tight">
@@ -323,7 +323,7 @@ export default function PublicDashboardOverviewPage() {
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
           whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-          className="bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
+          className="ss-time-card bg-white rounded-3xl p-5 shadow-sm border border-black/5 flex flex-col justify-between"
         >
           <div className="flex items-start justify-between">
             <span className="font-syne text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F] leading-tight">
@@ -352,7 +352,7 @@ export default function PublicDashboardOverviewPage() {
         <motion.div
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
-          className="lg:col-span-7 bg-white rounded-3xl p-6 shadow-sm border border-black/5"
+          className="ss-time-card lg:col-span-7 bg-white rounded-3xl p-6 shadow-sm border border-black/5"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -471,7 +471,7 @@ export default function PublicDashboardOverviewPage() {
         <motion.div
           variants={entranceVariants}
           transition={{ duration: 0.4, ease: "easeOut" }}
-          className="lg:col-span-5 bg-white rounded-3xl p-6 shadow-sm border border-black/5"
+          className="ss-time-card lg:col-span-5 bg-white rounded-3xl p-6 shadow-sm border border-black/5"
         >
           <div className="flex items-center gap-2.5 mb-5">
             <Bell className="w-5 h-5 text-[#4a3219]" />

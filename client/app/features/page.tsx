@@ -19,6 +19,7 @@ import {
   HeartHandshake,
   Sparkles,
 } from "lucide-react";
+import { useTimeTheme } from "@/components/TimeThemeProvider";
 
 const syne = Syne({
   subsets: ["latin"],
@@ -95,103 +96,8 @@ const FEATURES: FeatureItem[] = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-type SkyStage = "sunrise" | "midday" | "sunset" | "night";
-
-const FEATURE_SKY_STAGES = {
-  sunrise: {
-    skyTop: "#E8DDFB",
-    skyMid: "#FFF4E4",
-    skyBottom: "#FFFFEA",
-    accent: "#756BAA",
-    secondary: "#608460",
-    text: "#243024",
-    muted: "#4F5E4F",
-    card: "rgba(255,255,255,0.85)",
-    border: "rgba(117,107,170,0.25)",
-    panel: "#FFFFEA",
-    softAccent: "rgba(192,170,234,0.30)",
-    softSecondary: "rgba(194,209,152,0.45)",
-    glowOne: "rgba(192,170,234,0.34)",
-    glowTwo: "rgba(194,209,152,0.38)",
-  },
-  midday: {
-    skyTop: "#D9ECFA",
-    skyMid: "#FFFFEA",
-    skyBottom: "#EBF4DF",
-    accent: "#608460",
-    secondary: "#756BAA",
-    text: "#243024",
-    muted: "#4F5E4F",
-    card: "rgba(255,255,255,0.92)",
-    border: "rgba(96,132,96,0.25)",
-    panel: "#FFFFEA",
-    softAccent: "rgba(194,209,152,0.45)",
-    softSecondary: "rgba(192,170,234,0.30)",
-    glowOne: "rgba(217,236,250,0.55)",
-    glowTwo: "rgba(194,209,152,0.45)",
-  },
-  sunset: {
-    skyTop: "#8B7BC4",
-    skyMid: "#E6C7DF",
-    skyBottom: "#FFE8CC",
-    accent: "#756BAA",
-    secondary: "#608460",
-    text: "#243024",
-    muted: "#4F5E4F",
-    card: "rgba(255,255,255,0.86)",
-    border: "rgba(117,107,170,0.30)",
-    panel: "#FFF4E4",
-    softAccent: "rgba(192,170,234,0.35)",
-    softSecondary: "rgba(194,209,152,0.45)",
-    glowOne: "rgba(238,155,114,0.35)",
-    glowTwo: "rgba(192,170,234,0.35)",
-  },
-  night: {
-    skyTop: "#241F3D",
-    skyMid: "#3E3566",
-    skyBottom: "#2A3B33",
-    accent: "#C0AAEA",
-    secondary: "#C2D198",
-    text: "#FFFFEA",
-    muted: "#E3DDF2",
-    card: "rgba(255,255,255,0.10)",
-    border: "rgba(255,255,255,0.18)",
-    panel: "rgba(255,255,255,0.08)",
-    softAccent: "rgba(192,170,234,0.22)",
-    softSecondary: "rgba(194,209,152,0.20)",
-    glowOne: "rgba(117,107,170,0.30)",
-    glowTwo: "rgba(96,132,96,0.22)",
-  },
-};
-
-function getFeatureSkyStage(date: Date): SkyStage {
-  const hour = date.getHours();
-
-  if (hour >= 5 && hour < 11) return "sunrise";
-  if (hour >= 11 && hour < 17) return "midday";
-  if (hour >= 17 && hour < 19) return "sunset";
-
-  return "night";
-}
-
 export default function FeaturesPage() {
-  const [currentTime, setCurrentTime] = useState<Date | null>(null);
-
-  useEffect(() => {
-    const updateTime = () => setCurrentTime(new Date());
-
-    updateTime();
-
-    const clock = window.setInterval(updateTime, 1000);
-
-    return () => window.clearInterval(clock);
-  }, []);
-
-  const skyStage = currentTime
-    ? getFeatureSkyStage(currentTime)
-    : "sunrise";
-
-  const sky = FEATURE_SKY_STAGES[skyStage];
+  const { stage: skyStage, palette: sky } = useTimeTheme();
   const isNight = skyStage === "night";
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -343,7 +249,7 @@ export default function FeaturesPage() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
-            className={`${syne.className} text-[clamp(2rem,3.6vw,3.3rem)] font-bold leading-[1.06] tracking-[-0.025em]`}
+            className={`ss-page-title ${syne.className} text-[clamp(2rem,3.6vw,3.3rem)]`}
           >
             Smart hardware
             <span className="block" style={{ color: sky.accent }}>
@@ -508,7 +414,7 @@ export default function FeaturesPage() {
                 </p>
 
                 {/* Interactive Micro-Pulse Playground */}
-                <div className="rounded-2xl bg-[#FFFFEA] border border-[#756BAA]/15 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="ss-time-card rounded-2xl bg-[#FFFFEA] border border-[#756BAA]/15 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setPulseKey((k) => k + 1)}

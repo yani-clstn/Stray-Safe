@@ -144,7 +144,7 @@ export default function ContributionsPage() {
     <div className="space-y-6 animate-in fade-in duration-300 max-w-5xl mx-auto w-full">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-slate-800">
         <div>
-          <h2 className="text-lg font-bold tracking-tight flex items-center gap-2 text-stone-900 dark:text-slate-100">
+          <h2 className="text-lg font-bold tracking-tight flex items-center gap-2 text-[var(--time-text)]">
             <GitCommit className="w-5 h-5 text-[#756BAA]" /> Restock Contributions Timeline
           </h2>
           <p className="text-xs text-stone-500 dark:text-slate-400 font-medium">
@@ -203,13 +203,13 @@ export default function ContributionsPage() {
 
       <div className="space-y-6">
         {loading ? (
-          <div className="p-8 text-center rounded-3xl border border-stone-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+          <div className="ss-time-card p-8 text-center rounded-3xl border border-stone-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
             <p className="text-xs text-stone-500 dark:text-slate-400 font-medium">
               Loading published contributions...
             </p>
           </div>
         ) : Object.keys(groupedLogs).length === 0 ? (
-          <div className="p-8 text-center rounded-3xl border border-stone-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+          <div className="ss-time-card p-8 text-center rounded-3xl border border-stone-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
             <p className="text-xs text-stone-500 dark:text-slate-400 font-medium">
               No published contribution logs found for {selectedDateFilter}.
             </p>
@@ -217,11 +217,11 @@ export default function ContributionsPage() {
         ) : (
           Object.entries(groupedLogs).map(([dateGroup, groupItems]) => (
             <div key={dateGroup} className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 px-1 text-stone-700 dark:text-slate-300">
+              <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 px-1 text-[var(--time-muted)]">
                 <Calendar className="w-3.5 h-3.5 text-[#756BAA]" /> Restocks on {dateGroup}
               </h3>
 
-              <Card className="rounded-3xl border border-stone-300/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <Card className="ss-time-card rounded-3xl border border-stone-300/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
                 <CardContent className="p-0 divide-y divide-stone-200 dark:divide-slate-800">
                   {groupItems.map((log) => (
                     <div
