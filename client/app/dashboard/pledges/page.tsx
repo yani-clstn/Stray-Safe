@@ -243,6 +243,7 @@ export default function DashboardPledgesPage() {
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredPledges.map((pledge) => {
             const received = isReceivedStatus(pledge.status);
+            const accepted = pledge.status === "accepted";
             const displaySchedule = formatDropOffSchedule(
               pledge.dropOffDate,
               pledge.dropOffWindow,
@@ -274,10 +275,16 @@ export default function DashboardPledgesPage() {
                       className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
                         received
                           ? "bg-[#C2D198]/55 text-[#243024]"
-                          : "bg-[#C0AAEA]/30 text-[#756BAA]"
+                          : accepted
+                            ? "bg-[#608460]/15 text-[#608460]"
+                            : "bg-[#C0AAEA]/30 text-[#756BAA]"
                       }`}
                     >
-                      {received ? "Received" : "Pending Drop-Off"}
+                      {received
+                        ? "Received"
+                        : accepted
+                          ? "Accepted — Drop-Off Approved"
+                          : "Pending Drop-Off"}
                     </span>
                   </div>
 

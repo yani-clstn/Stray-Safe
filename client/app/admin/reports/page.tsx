@@ -31,6 +31,7 @@ type ReportStatus = "open" | "acknowledged" | "resolved";
 type SeverityFilter = "all" | ReportSeverity;
 type StatusFilter = "all" | ReportStatus;
 type DateFilter = "all" | "today" | "7d" | "30d";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface StudentReportRecord {
   id: number;
@@ -38,6 +39,7 @@ interface StudentReportRecord {
   stationId: string | null;
   reporterName: string;
   contactInfo?: string | null;
+  email?: string | null;
   category: string;
   areaDetail: string;
   severity: ReportSeverity;
@@ -45,6 +47,14 @@ interface StudentReportRecord {
   description: string;
   archived: boolean;
   createdAt: string;
+  resolvedEmailedAt?: string | null;
+}
+
+function getReportEmail(report: StudentReportRecord): string | null {
+  const email = report.email?.trim();
+  if (email) return email;
+  const contactInfo = report.contactInfo?.trim();
+  return contactInfo && EMAIL_PATTERN.test(contactInfo) ? contactInfo : null;
 }
 
 function formatDateLabel(raw: string | null | undefined): string {
@@ -104,6 +114,8 @@ export default function AdminReportsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [reportToResolve, setReportToResolve] = useState<StudentReportRecord | null>(null);
+  const [notifyReporter, setNotifyReporter] = useState(true);
 
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -111,6 +123,7 @@ export default function AdminReportsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const loadReports = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
@@ -194,6 +207,7 @@ export default function AdminReportsPage() {
         item.category.toLowerCase().includes(q) ||
         item.areaDetail.toLowerCase().includes(q) ||
         item.reporterName.toLowerCase().includes(q) ||
+        (getReportEmail(item) ?? "").toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
         (item.stationId ?? "").toLowerCase().includes(q)
       );
@@ -222,10 +236,16 @@ export default function AdminReportsPage() {
 
   const patchReport = async (
     id: number,
-    updates: { severity?: ReportSeverity; status?: ReportStatus; archived?: boolean }
-  ) => {
+    updates: {
+      severity?: ReportSeverity;
+      status?: ReportStatus;
+      archived?: boolean;
+      notifyReporter?: boolean;
+    }
+  ): Promise<StudentReportRecord | null> => {
     setUpdatingId(id);
     setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       const res = await fetch(`${API_BASE}/api/admin/reports/${id}`, {
         method: "PATCH",
@@ -247,13 +267,32 @@ export default function AdminReportsPage() {
         const without = prev.filter((item) => item.id !== id);
         return updated.archived ? [updated, ...without] : without;
       });
+      return updated;
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Could not update report."
       );
+      return null;
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  const resolveSelectedReport = async () => {
+    if (!reportToResolve) return;
+    const updated = await patchReport(reportToResolve.id, {
+      status: "resolved",
+      notifyReporter,
+    });
+    if (!updated) return;
+
+    const email = getReportEmail(updated);
+    setSuccessMessage(
+      updated.resolvedEmailedAt
+        ? `Report resolved. Email sent${email ? ` to ${email}` : ""}.`
+        : "Report resolved. No email was sent."
+    );
+    setReportToResolve(null);
   };
 
   const handleExportCsv = () => {
@@ -337,6 +376,11 @@ export default function AdminReportsPage() {
       {errorMessage && (
         <div className="rounded-2xl border border-[#756BAA]/40 bg-[#C0AAEA]/35 px-4 py-2.5 text-xs font-bold text-[#243024]">
           {errorMessage}
+        </div>
+      )}
+      {successMessage && (
+        <div className="rounded-2xl border border-[#608460]/30 bg-[#C2D198]/30 px-4 py-2.5 text-xs font-bold text-[#243024]">
+          {successMessage}
         </div>
       )}
 
@@ -490,7 +534,7 @@ export default function AdminReportsPage() {
       {/* Structured Data Table Card (Matching Pledges Table UI) */}
       <section className="rounded-3xl border border-[#756BAA]/15 bg-white/90 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left">
+          <table className="w-full min-w-[980px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[#756BAA]/15 bg-[#FFFFEA]/70 text-[10px] font-extrabold uppercase tracking-wider text-[#4F5E4F]">
                 <th className="py-3.5 pl-5 pr-2 w-10">
@@ -503,24 +547,25 @@ export default function AdminReportsPage() {
                   />
                 </th>
                 <th className="py-3.5 px-3">Ticket &amp; Reporter</th>
+                <th className="py-3.5 px-3">Email</th>
                 <th className="py-3.5 px-3">Severity</th>
                 <th className="py-3.5 px-3">Report Details</th>
                 <th className="py-3.5 px-3">Area / Station</th>
-                <th className="py-3.5 px-3">Submitted</th>
-                <th className="py-3.5 pl-3 pr-5 text-right">Actions</th>
+                <th className="py-3.5 px-3 text-center">Submitted</th>
+                <th className="py-3.5 pl-3 pr-5 text-center">Actions</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-[#756BAA]/10 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                  <td colSpan={8} className="py-10 text-center text-xs text-[#4F5E4F]">
                     Loading reports from database...
                   </td>
                 </tr>
               ) : filteredReports.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-[#4F5E4F]">
+                  <td colSpan={8} className="py-10 text-center text-xs text-[#4F5E4F]">
                     No reports match your current filter.
                   </td>
                 </tr>
@@ -528,6 +573,7 @@ export default function AdminReportsPage() {
                 filteredReports.map((report) => {
                   const isBusy = updatingId === report.id;
                   const isChecked = selectedIds.includes(report.id);
+                  const reporterEmail = getReportEmail(report);
 
                   return (
                     <tr
@@ -568,6 +614,28 @@ export default function AdminReportsPage() {
                         </div>
                       </td>
 
+                      {/* Reporter Email */}
+                      <td className="py-3.5 px-3 align-middle">
+                        {reporterEmail ? (
+                          <span className="block max-w-[190px] truncate text-[#4F5E4F]" title={reporterEmail}>
+                            {reporterEmail}
+                          </span>
+                        ) : (
+                          <span className="text-[#4F5E4F]/50">—</span>
+                        )}
+                      </td>
+
+                      {/* Severity */}
+                      <td className="py-3.5 px-3 align-middle">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${severityBadgeClasses(
+                            report.severity
+                          )}`}
+                        >
+                          {report.severity}
+                        </span>
+                      </td>
+
                       {/* Category & Description */}
                       <td className="py-3.5 px-3 align-middle">
                         <div className="font-bold text-[#243024]">{report.category}</div>
@@ -585,7 +653,7 @@ export default function AdminReportsPage() {
                       </td>
 
                       {/* Submitted Date + Time Ago */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                      <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                         <div className="font-semibold text-[#243024]">
                           {formatDateLabel(report.createdAt)}
                         </div>
@@ -597,8 +665,8 @@ export default function AdminReportsPage() {
                       </td>
 
                       {/* Compact Icon Actions (Matching Pledges Actions Column) */}
-                      <td className="py-3.5 pl-3 pr-5 align-middle">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 pl-3 pr-5 align-middle text-center">
+                        <div className="flex items-center justify-center gap-1.5">
                           {/* Acknowledge */}
                           <button
                             type="button"
@@ -621,9 +689,10 @@ export default function AdminReportsPage() {
                           <button
                             type="button"
                             disabled={isBusy || report.status === "resolved"}
-                            onClick={() =>
-                              void patchReport(report.id, { status: "resolved" })
-                            }
+                            onClick={() => {
+                              setNotifyReporter(true);
+                              setReportToResolve(report);
+                            }}
                             title="Resolve report"
                             aria-label={`Resolve ${report.ticketCode}`}
                             className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer disabled:opacity-50 ${
@@ -673,6 +742,58 @@ export default function AdminReportsPage() {
           </table>
         </div>
       </section>
+
+      {reportToResolve && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resolve-report-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#243024]/45 px-4 py-6"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#756BAA]/20 bg-[#FFFFEA] p-5 shadow-xl text-[#243024]">
+            <h2 id="resolve-report-title" className="text-base font-bold">
+              Mark report resolved?
+            </h2>
+            <p className="mt-1 text-xs text-[#4F5E4F]">
+              {reportToResolve.ticketCode} · {reportToResolve.reporterName}
+            </p>
+            <label className="mt-4 flex items-start gap-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={notifyReporter}
+                disabled={!getReportEmail(reportToResolve)}
+                onChange={(event) => setNotifyReporter(event.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#608460]"
+              />
+              <span>
+                Email the reporter that this is resolved
+                {!getReportEmail(reportToResolve) && (
+                  <span className="mt-1 block font-normal text-[#4F5E4F]">
+                    No email on file
+                  </span>
+                )}
+              </span>
+            </label>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReportToResolve(null)}
+                className="rounded-lg border border-[#756BAA]/20 px-3 py-2 text-xs font-bold text-[#4F5E4F] hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={updatingId === reportToResolve.id}
+                onClick={() => void resolveSelectedReport()}
+                className="rounded-lg bg-[#608460] px-3 py-2 text-xs font-bold text-[#FFFFEA] hover:bg-[#527252] disabled:opacity-50"
+              >
+                {updatingId === reportToResolve.id ? "Resolving..." : "Resolve"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

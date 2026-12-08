@@ -1,7 +1,3 @@
-// server/src/db.ts
-// The one and only database pool. It loads server/.env itself so DATABASE_URL
-// is always set before the pool is created, and scripts can import it without
-// starting the Express server.
 import dotenv from "dotenv";
 import path from "node:path";
 import { Pool } from "@neondatabase/serverless";
