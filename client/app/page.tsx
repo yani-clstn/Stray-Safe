@@ -131,39 +131,46 @@ function getCurrentStage(date: Date): StagePreset {
 }
 
 export default function HomePage() {
-  const [currentTime, setCurrentTime] = useState<Date>(
-    () => new Date()
-  );
+  const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
   const [dogHappyCount, setDogHappyCount] = useState(0);
   const [catTwitchCount, setCatTwitchCount] = useState(0);
 
   // Automatically update the clock every second
   useEffect(() => {
-    const interval = setInterval(() => {
+    // Get the actual time after the page loads in the browser
+    const updateTime = () => {
       setCurrentTime(new Date());
-    }, 1000);
+    };
+
+    updateTime();
+
+    // Update the clock every second
+    const interval = setInterval(updateTime, 1000);
 
     return () => clearInterval(interval);
   }, []);
 
   // Calculate actual time progress throughout the day
-  const timeline =
-    ((currentTime.getHours() * 60 + currentTime.getMinutes()) / 1440) * 100;
+  const timeline = currentTime
+    ? ((currentTime.getHours() * 60 + currentTime.getMinutes()) / 1440) * 100
+    : 16;
 
   // Automatically determine the current sky stage
   const stage = useMemo(
-    () => getCurrentStage(currentTime),
+    () => (currentTime ? getCurrentStage(currentTime) : STAGES[0]),
     [currentTime]
   );
 
   // Display actual local time
-  const actualTime = currentTime.toLocaleTimeString("en-PH", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
+  const actualTime = currentTime
+    ? currentTime.toLocaleTimeString("en-PH", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+      })
+    : "--:--:--";
 
   const orbXPercent = 10 + (timeline / 100) * 80;
   const arcHeightOffset = Math.sin((timeline / 100) * Math.PI) * 115;
