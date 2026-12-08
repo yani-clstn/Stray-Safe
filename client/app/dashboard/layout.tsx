@@ -29,7 +29,7 @@ export default function PublicDashboardLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex bg-stray-canvas text-[#243024]">
+    <div className="min-h-screen flex">
       {mobileOpen && (
         <button
           type="button"
@@ -46,7 +46,11 @@ export default function PublicDashboardLayout({
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         } ${
           collapsed ? "lg:w-20" : "lg:w-64"
-        } lg:sticky lg:top-[72px] lg:z-auto lg:h-[calc(100vh-72px)] lg:shrink-0 lg:translate-x-0 bg-gradient-to-b from-[#756BAA]/85 via-[#C0AAEA]/65 to-[#FFFFEA]/95 backdrop-blur-md border-r border-[#756BAA]/15 text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
+        } lg:sticky lg:top-[72px] lg:z-auto lg:h-[calc(100vh-72px)] lg:shrink-0 lg:translate-x-0 backdrop-blur-md border-r border-[#756BAA]/15 text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
+        style={{
+          backgroundImage:
+            "linear-gradient(to bottom, var(--time-sidebar-start), var(--time-sidebar-mid), var(--time-sidebar-end))",
+        }}
       >
         <div className={`flex ${collapsed ? "lg:justify-center" : "justify-end"} p-5 mb-2`}>
           <button
