@@ -95,7 +95,104 @@ const FEATURES: FeatureItem[] = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+type SkyStage = "sunrise" | "midday" | "sunset" | "night";
+
+const FEATURE_SKY_STAGES = {
+  sunrise: {
+    skyTop: "#E8DDFB",
+    skyMid: "#FFF4E4",
+    skyBottom: "#FFFFEA",
+    accent: "#756BAA",
+    secondary: "#608460",
+    text: "#243024",
+    muted: "#4F5E4F",
+    card: "rgba(255,255,255,0.85)",
+    border: "rgba(117,107,170,0.25)",
+    panel: "#FFFFEA",
+    softAccent: "rgba(192,170,234,0.30)",
+    softSecondary: "rgba(194,209,152,0.45)",
+    glowOne: "rgba(192,170,234,0.34)",
+    glowTwo: "rgba(194,209,152,0.38)",
+  },
+  midday: {
+    skyTop: "#D9ECFA",
+    skyMid: "#FFFFEA",
+    skyBottom: "#EBF4DF",
+    accent: "#608460",
+    secondary: "#756BAA",
+    text: "#243024",
+    muted: "#4F5E4F",
+    card: "rgba(255,255,255,0.92)",
+    border: "rgba(96,132,96,0.25)",
+    panel: "#FFFFEA",
+    softAccent: "rgba(194,209,152,0.45)",
+    softSecondary: "rgba(192,170,234,0.30)",
+    glowOne: "rgba(217,236,250,0.55)",
+    glowTwo: "rgba(194,209,152,0.45)",
+  },
+  sunset: {
+    skyTop: "#8B7BC4",
+    skyMid: "#E6C7DF",
+    skyBottom: "#FFE8CC",
+    accent: "#756BAA",
+    secondary: "#608460",
+    text: "#243024",
+    muted: "#4F5E4F",
+    card: "rgba(255,255,255,0.86)",
+    border: "rgba(117,107,170,0.30)",
+    panel: "#FFF4E4",
+    softAccent: "rgba(192,170,234,0.35)",
+    softSecondary: "rgba(194,209,152,0.45)",
+    glowOne: "rgba(238,155,114,0.35)",
+    glowTwo: "rgba(192,170,234,0.35)",
+  },
+  night: {
+    skyTop: "#241F3D",
+    skyMid: "#3E3566",
+    skyBottom: "#2A3B33",
+    accent: "#C0AAEA",
+    secondary: "#C2D198",
+    text: "#FFFFEA",
+    muted: "#E3DDF2",
+    card: "rgba(255,255,255,0.10)",
+    border: "rgba(255,255,255,0.18)",
+    panel: "rgba(255,255,255,0.08)",
+    softAccent: "rgba(192,170,234,0.22)",
+    softSecondary: "rgba(194,209,152,0.20)",
+    glowOne: "rgba(117,107,170,0.30)",
+    glowTwo: "rgba(96,132,96,0.22)",
+  },
+};
+
+function getFeatureSkyStage(date: Date): SkyStage {
+  const hour = date.getHours();
+
+  if (hour >= 5 && hour < 11) return "sunrise";
+  if (hour >= 11 && hour < 17) return "midday";
+  if (hour >= 17 && hour < 19) return "sunset";
+
+  return "night";
+}
+
 export default function FeaturesPage() {
+  const [currentTime, setCurrentTime] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const updateTime = () => setCurrentTime(new Date());
+
+    updateTime();
+
+    const clock = window.setInterval(updateTime, 1000);
+
+    return () => window.clearInterval(clock);
+  }, []);
+
+  const skyStage = currentTime
+    ? getFeatureSkyStage(currentTime)
+    : "sunrise";
+
+  const sky = FEATURE_SKY_STAGES[skyStage];
+  const isNight = skyStage === "night";
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
@@ -134,7 +231,17 @@ export default function FeaturesPage() {
   return (
     <div
       ref={containerRef}
-      className="relative isolate min-h-[calc(100svh-4.5rem)] bg-[#FFFFEA] text-[#243024] overflow-x-clip"
+      style={{
+        background: `linear-gradient(
+          180deg,
+          ${sky.skyTop} 0%,
+          ${sky.skyMid} 56%,
+          ${sky.skyBottom} 100%
+        )`,
+        color: sky.text,
+        transition: "background 1s ease, color 1s ease",
+      }}
+      className="relative isolate min-h-[calc(100svh-4.5rem)] overflow-x-clip"
     >
       {/* 1. Animated Ambient Background Layer */}
       <div
@@ -158,7 +265,7 @@ export default function FeaturesPage() {
             scale: [1, 1.07, 0.96, 1],
           }}
           transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -top-24 right-[8%] h-96 w-96 rounded-full bg-[#C0AAEA]/30 blur-3xl"
+          className="absolute -top-24 right-[8%] h-96 w-96 rounded-full blur-3xl"
         />
 
         {/* Drifting Sage Cloud */}
@@ -169,7 +276,7 @@ export default function FeaturesPage() {
             scale: [1.04, 0.96, 1.06, 1.04],
           }}
           transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -bottom-24 left-[5%] h-[25rem] w-[25rem] rounded-full bg-[#C2D198]/38 blur-3xl"
+          className="absolute -bottom-24 left-[5%] h-[25rem] w-[25rem] rounded-full blur-3xl"
         />
 
         {/* Animated Telemetry Wave Ribbons */}
@@ -180,7 +287,7 @@ export default function FeaturesPage() {
         >
           <motion.path
             animate={{
-              stroke: currentFeature.accentHex,
+              stroke: sky.accent,
               d:
                 activeIndex === 0
                   ? "M0,190 C300,115 620,255 960,165 C1180,108 1320,185 1440,145"
@@ -198,7 +305,7 @@ export default function FeaturesPage() {
 
           <motion.path
             animate={{
-              stroke: currentFeature.accentHex,
+              stroke: sky.accent,
               d:
                 activeIndex === 0
                   ? "M0,235 C340,175 680,285 1020,205 C1220,158 1350,225 1440,195"
@@ -222,31 +329,34 @@ export default function FeaturesPage() {
         {/* Left Column: Editorial Headline, Subtitle & CTAs */}
         <div className="max-w-[580px] space-y-6">
           <motion.p
+            style={{ color: sky.accent }}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, ease: EASE }}
-            className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#756BAA]"
+            className="text-[11px] font-bold uppercase tracking-[0.2em]"
           >
             Station Capabilities &middot; CvSU - Imus
           </motion.p>
 
           <motion.h1
+            style={{ color: sky.text }}
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
-            className={`${syne.className} text-[clamp(2rem,3.6vw,3.3rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#243024]`}
+            className={`${syne.className} text-[clamp(2rem,3.6vw,3.3rem)] font-bold leading-[1.06] tracking-[-0.025em]`}
           >
             Smart hardware
-            <span className="block text-[#756BAA]">
+            <span className="block" style={{ color: sky.accent }}>
               powered by community care.
             </span>
           </motion.h1>
 
           <motion.p
+            style={{ color: sky.muted }}
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, delay: 0.16, ease: EASE }}
-            className="max-w-[460px] text-sm leading-relaxed text-[#4F5E4F] sm:text-[15.5px]"
+            className="max-w-[460px] text-sm leading-relaxed sm:text-[15.5px]"
           >
             Our automated station handles the daily dispensing—your food pledges
             keep the reservoir full.
@@ -266,11 +376,30 @@ export default function FeaturesPage() {
                   key={item.id}
                   type="button"
                   onClick={() => goToIndex(idx)}
-                  className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                    isSelected
-                      ? "text-[#FFFFEA]"
-                      : "bg-white/75 text-[#243024] border border-[#756BAA]/20 hover:border-[#756BAA]/45"
-                  }`}
+                  style={{
+                    backgroundColor: isNight
+                      ? isSelected
+                        ? "#C0AAEA"
+                        : "rgba(255,255,255,0.12)"
+                      : isSelected
+                        ? sky.accent
+                        : sky.card,
+
+                    color: isNight
+                      ? isSelected
+                        ? "#241F3D"
+                        : "#FFFFEA"
+                      : isSelected
+                        ? "#FFFFEA"
+                        : sky.text,
+
+                    borderColor: isNight
+                      ? "rgba(255,255,255,0.25)"
+                      : sky.border,
+
+                    transition: "background-color 0.7s ease, color 0.7s ease, border-color 0.7s ease",
+                  }}
+                  className="relative rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors duration-700 cursor-pointer"
                 >
                   {isSelected && (
                     <motion.span
@@ -280,7 +409,8 @@ export default function FeaturesPage() {
                         stiffness: 380,
                         damping: 30,
                       }}
-                      className="absolute inset-0 rounded-full bg-[#756BAA]"
+                      className="absolute inset-0 rounded-full"
+                      style={{backgroundColor: isNight ? "#C0AAEA" : sky.accent,}}
                     />
                   )}
                   <span className="relative z-10">{item.shortLabel}</span>
@@ -298,15 +428,25 @@ export default function FeaturesPage() {
           >
             <Link
               href="/dashboard"
-              className="group inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#756BAA] px-5 py-2.5 text-sm font-bold text-[#FFFFEA] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#6058a0]"
+              style={{
+                backgroundColor: sky.accent,
+                color: isNight ? "#241F3D" : "#FFFFEA",
+                transition: "background-color 0.7s ease, color 0.7s ease",
+              }}
+              className="group inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
             >
               <span>View Dashboard</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
             <Link
               href="/donate"
-              className="group inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#608460] px-5 py-2.5 text-sm font-bold text-[#FFFFEA] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#527252]"
-            >
+              style={{
+                backgroundColor: sky.secondary,
+                color: isNight ? "#241F3D" : "#FFFFEA",
+                transition: "background-color 0.7s ease, color 0.7s ease",
+              }}
+              className="group inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
+>
               <span>Pledge a Food</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
@@ -319,7 +459,15 @@ export default function FeaturesPage() {
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
         >
-          <article className="relative flex min-h-[340px] w-full flex-col justify-between rounded-[28px] border border-[#756BAA]/25 bg-white/85 px-7 py-7 text-[#243024] shadow-md backdrop-blur-md sm:px-9 sm:py-8">
+          <article
+            style={{
+              backgroundColor: sky.card,
+              borderColor: sky.border,
+              color: sky.text,
+              transition: "background-color 0.7s ease, border-color 0.7s ease, color 0.7s ease",
+            }}
+            className="relative flex min-h-[340px] w-full flex-col justify-between rounded-[28px] border px-7 py-7 shadow-md backdrop-blur-md sm:px-9 sm:py-8"
+          >
             <AnimatePresence mode="wait" custom={direction}>
               <motion.div
                 key={currentFeature.id}
