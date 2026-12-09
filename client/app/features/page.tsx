@@ -507,9 +507,13 @@ export default function FeaturesPage() {
                     ease: "easeInOut",
                   }}
                   style={{
-                    backgroundColor: sky.softAccent,
-                    color: sky.accent,
-                    transition: "color 0.7s ease",
+                    backgroundColor: isNight
+                      ? "rgba(192,170,234,0.22)"
+                      : sky.softAccent,
+                    color: isNight
+                      ? "#C2D198"
+                      : sky.accent,
+                    transition: "background-color 0.7s ease, color 0.7s ease",
                   }}
                   className="flex h-11 w-11 items-center justify-center rounded-2xl"
                 >
@@ -518,8 +522,12 @@ export default function FeaturesPage() {
 
                   <span
                     style={{
-                      backgroundColor: sky.softSecondary,
-                      color: sky.text,
+                      backgroundColor: isNight
+                        ? "rgba(194,209,152,0.20)"
+                        : sky.softSecondary,
+                      color: isNight
+                        ? "#C2D198"
+                        : sky.text,
                       transition: "background-color 0.7s ease, color 0.7s ease",
                     }}
                     className="rounded-full px-3 py-1 text-[11px] font-bold"
