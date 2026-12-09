@@ -196,13 +196,15 @@ export default function FeaturesPage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
-  const [pulseKey, setPulseKey] = useState(0);
+  const [pulseKey, setPulseKey] = useState(0)
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  ;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { scrollYProgress } = useScroll({
     target: containerRef,
     offset: ["start start", "end end"],
-  });
+});
 
   const bgBlobY = useTransform(scrollYProgress, [0, 1], [0, 80]);
   const bgWaveY = useTransform(scrollYProgress, [0, 1], [0, -55]);
@@ -371,35 +373,49 @@ export default function FeaturesPage() {
           >
             {FEATURES.map((item, idx) => {
               const isSelected = idx === activeIndex;
+              const isHovered = hoveredIndex === idx;
+
+              const hoverBackground = isNight
+                ? "rgba(192,170,234,0.35)"
+                : sky.softAccent;
+
+              const hoverText = isNight ? "#C2D198" : "#608460";
+
+              const normalBackground = isNight
+                ? isSelected
+                  ? "#C0AAEA"
+                  : "rgba(255,255,255,0.12)"
+                : isSelected
+                  ? sky.accent
+                  : sky.card;
+
+              const normalText = isNight
+                ? isSelected
+                  ? "#241F3D"
+                  : "#FFFFEA"
+                : isSelected
+                  ? "#FFFFEA"
+                  : sky.text;
+
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => goToIndex(idx)}
+                  onMouseEnter={() => setHoveredIndex(idx)}
+                  onMouseLeave={() => setHoveredIndex(null)}
                   style={{
-                    backgroundColor: isNight
-                      ? isSelected
-                        ? "#C0AAEA"
-                        : "rgba(255,255,255,0.12)"
-                      : isSelected
-                        ? sky.accent
-                        : sky.card,
-
-                    color: isNight
-                      ? isSelected
-                        ? "#241F3D"
-                        : "#FFFFEA"
-                      : isSelected
-                        ? "#FFFFEA"
-                        : sky.text,
-
+                    backgroundColor: isHovered
+                      ? hoverBackground
+                      : normalBackground,
+                    color: isHovered ? hoverText : normalText,
                     borderColor: isNight
                       ? "rgba(255,255,255,0.25)"
                       : sky.border,
-
-                    transition: "background-color 0.7s ease, color 0.7s ease, border-color 0.7s ease",
+                    transition:
+                      "background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease",
                   }}
-                  className="relative rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors duration-700 cursor-pointer"
+                  className="relative rounded-full border px-3.5 py-1.5 text-xs font-bold cursor-pointer"
                 >
                   {isSelected && (
                     <motion.span
@@ -410,9 +426,17 @@ export default function FeaturesPage() {
                         damping: 30,
                       }}
                       className="absolute inset-0 rounded-full"
-                      style={{backgroundColor: isNight ? "#C0AAEA" : sky.accent,}}
+                      style={{
+                        backgroundColor: isHovered
+                          ? hoverBackground
+                          : isNight
+                            ? "#C0AAEA"
+                            : sky.accent,
+                        transition: "background-color 0.3s ease",
+                      }}
                     />
                   )}
+
                   <span className="relative z-10">{item.shortLabel}</span>
                 </button>
               );
@@ -428,25 +452,18 @@ export default function FeaturesPage() {
           >
             <Link
               href="/dashboard"
-              style={{
-                backgroundColor: sky.accent,
-                color: isNight ? "#241F3D" : "#FFFFEA",
-                transition: "background-color 0.7s ease, color 0.7s ease",
-              }}
-              className="group inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
+              style={{backgroundColor: isNight ? "#C0AAEA" : "#756BAA", color: isNight ? "#241F3D" : "#FFFFEA",}}
+              className="group inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition-all duration-700 hover:-translate-y-0.5"
             >
               <span>View Dashboard</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
+
             <Link
               href="/donate"
-              style={{
-                backgroundColor: sky.secondary,
-                color: isNight ? "#241F3D" : "#FFFFEA",
-                transition: "background-color 0.7s ease, color 0.7s ease",
-              }}
+              style={{backgroundColor: isNight ? "#C2D198" : sky.secondary, color: isNight ? "#241F3D" : "#FFFFEA", transition: "background-color 0.7s ease, color 0.7s ease",}}
               className="group inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
->
+            >
               <span>Pledge a Food</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
@@ -480,56 +497,91 @@ export default function FeaturesPage() {
               >
                 {/* Top Row: Animated Icon + Badge */}
                 <div className="flex items-center justify-between gap-3">
-                  <motion.div
-                    animate={{ y: [0, -3, 0] }}
-                    transition={{
-                      duration: 2.8,
-                      repeat: Infinity,
-                      ease: "easeInOut",
-                    }}
-                    className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#C0AAEA]/30 text-[#756BAA]"
-                  >
-                    <ActiveIcon className="h-5 w-5" />
-                  </motion.div>
+                <motion.div
+                  animate={{ y: [0, -3, 0] }}
+                  transition={{
+                    duration: 2.8,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  style={{
+                    backgroundColor: sky.softAccent,
+                    color: sky.accent,
+                    transition: "background-color 0.7s ease, color 0.7s ease",
+                  }}
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl"
+                >
+                  <ActiveIcon className="h-5 w-5" />
+                </motion.div>
 
-                  <span className="rounded-full bg-[#C2D198]/45 px-3 py-1 text-[11px] font-bold text-[#243024]">
+                  <span
+                    style={{
+                      backgroundColor: sky.softSecondary,
+                      color: sky.text,
+                      transition: "background-color 0.7s ease, color 0.7s ease",
+                    }}
+                    className="rounded-full px-3 py-1 text-[11px] font-bold"
+                  >
                     {currentFeature.badge}
                   </span>
                 </div>
 
                 <h2
-                  className={`${syne.className} text-xl font-bold tracking-tight text-[#243024] sm:text-[22px]`}
+                  style={{
+                    color: sky.text,
+                    transition: "color 0.7s ease",
+                  }}
+                  className={`${syne.className} text-xl font-bold tracking-tight sm:text-[22px]`}
                 >
                   {currentFeature.title}
                 </h2>
 
-                <p className="text-sm leading-relaxed text-[#4F5E4F] sm:text-[15px]">
+                <p
+                  style={{
+                    color: sky.muted,
+                    transition: "color 0.7s ease",
+                  }}
+                  className="text-sm leading-relaxed sm:text-[15px]"
+                >
                   {currentFeature.description}
                 </p>
 
                 {/* Interactive Micro-Pulse Playground */}
-                <div className="rounded-2xl bg-[#FFFFEA] border border-[#756BAA]/15 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div
+                  style={{
+                    backgroundColor: sky.panel,
+                    borderColor: sky.border,
+                    transition: "background-color 0.7s ease, border-color 0.7s ease",
+                  }}
+                  className="rounded-2xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
                   <button
                     type="button"
                     onClick={() => setPulseKey((k) => k + 1)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#756BAA]/12 hover:bg-[#756BAA]/20 text-[#756BAA] px-3 py-1.5 text-xs font-bold transition cursor-pointer w-fit"
+                    style={{
+                      backgroundColor: sky.softAccent,
+                      color: sky.accent,
+                      transition: "background-color 0.7s ease, color 0.7s ease",
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer w-fit"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{currentFeature.interactiveLabel}</span>
                   </button>
 
                   <AnimatePresence mode="wait">
-                    <motion.span
-                      key={`${currentFeature.id}-${pulseKey}`}
-                      initial={{ opacity: 0.4, scale: 0.97 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.25 }}
-                      className="text-[11px] font-semibold text-[#608460]"
-                    >
-                      {pulseKey > 0
-                        ? currentFeature.interactiveFeedback
-                        : "Tap to preview feature pulse"}
-                    </motion.span>
+                  <motion.span
+                    key={`${currentFeature.id}-${pulseKey}`}
+                    initial={{ opacity: 0.4, scale: 0.97 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.25 }}
+                    style={{ color: sky.secondary }}
+                    className="text-[11px] font-semibold"
+                  >
+                    {pulseKey > 0
+                      ? currentFeature.interactiveFeedback
+                      : "Tap to preview feature pulse"}
+                  </motion.span>
                   </AnimatePresence>
                 </div>
               </motion.div>
