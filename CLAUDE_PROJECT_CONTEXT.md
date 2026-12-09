@@ -1,68 +1,59 @@
-# Stray Safe — Project Context
+# Stray Safe — Claude Project Context
 
-This document is a project handoff for an AI assistant. It summarizes the product and technical context; it does **not** contain the source code or credentials. Treat implementation details here as context, not a substitute for inspecting source files when they are provided.
+> Refreshed December 4, 2026. This is a working handoff, not a substitute for the source. When details conflict, inspect the current code and configuration and treat them as authoritative.
 
-## What the project is
+## Project
 
-**Stray Safe** is a campus animal-welfare project for Cavite State University – Imus City Campus. Its goal is to support stray cats and dogs with a solar-powered feeding station and a community-facing website. The intended station monitors food and water levels, motion/activity, and power, and can receive commands to dispense food or activate a water pump.
+Stray Safe is a campus animal-welfare project for Cavite State University – Imus City Campus. It brings together a community website, public station dashboard, caretaker admin tools, a PostgreSQL-backed API, and ESP32 station firmware.
 
-The project combines:
+Do not represent planned, mocked, or prototype behavior as production functionality. In particular:
 
-- A public information and community website.
-- A telemetry dashboard for station status, activity, alerts, and manual commands.
-- An administrative interface for station operations.
-- An ESP32-based IoT station concept.
-
-Do not assume the physical hardware is currently deployed or connected unless the user confirms it. Likewise, do not claim that donation payments are integrated; the donation experience may be a pledge/impact UI rather than payment processing.
-
-## Application and routes
-
-The web app uses **Next.js App Router**, React, TypeScript, and Tailwind CSS. Current routes include:
-
-- `/` — landing page
-- `/about` — project and mission
-- `/features` — capabilities
-- `/how-it-works` — system workflow
-- `/dashboard` — telemetry and station controls
-- `/donate` — food pledge/donation experience
-- `/contributions` — community contribution activity
-- `/developers` — team
-- `/gallery` — project/gallery view
-- `/location` — station location view
-- `/admin` — administrative tools
-
-Shared site UI is under `client/src/components/`; route-level reusable views are under `client/src/views/`. Dashboard components are under `client/src/components/dashboard/`. Next.js route entry points are under `client/app/`.
-
-The landing page is being matched to a supplied Figma/reference design. Its visual direction is warm cream/peach with orange and sage-green accents, dark brown text, a volunteer-and-dog background photo, compact navigation, and a two-line headline. The landing headline uses the **Syne** font; the rest of the site has its own global typography. When changing the landing page, preserve the reference layout and avoid adding generic marketing sections or decoration without a request.
-
-## Technical architecture
-
-- **Frontend:** Next.js App Router, React, TypeScript, Tailwind CSS, Lucide icons, Recharts, and TanStack Query.
-- **Backend:** Node.js + TypeScript with Express, in `server/`.
-- **Data:** PostgreSQL, intended to run on Neon. Server endpoints use a PostgreSQL connection; Drizzle schema definitions are also present.
-- **Telemetry flow:** A station authenticates with a station API key and posts readings to the backend. The web client fetches station data and polls periodically (currently about every 15 seconds for readings/alerts).
-- **Manual commands:** Admin/web commands are submitted to the API; a station is expected to poll for pending commands and acknowledge execution.
-- **Development ports:** Frontend `http://localhost:3001`; backend `http://localhost:3000`. The Next.js development server proxies `/api/*` to the backend by default.
-- **Hardware concept:** ESP32 with motion, food/water level, and power sensing, plus a food-dispensing actuator and water pump. Treat exact hardware and firmware integration as subject to confirmation.
-
-The backend has endpoints for readings, station details/latest readings, alerts, schedules, analytics, admin summaries/history/settings/audit, and queued station commands. Authentication includes station API keys and admin/session handling; development login behavior is not equivalent to production authentication.
+- The firmware currently has placeholder sensor readings and TODO actuator implementations. Hardware deployment and physical operation are not established by this repository alone.
+- The donation/pledge experience is not evidence that online payments are integrated.
+- Read product documents as intent; verify actual behavior in the source before describing or changing it.
 
 ## Repository map
 
 ```text
-client/       Next.js website and dashboard
-  app/        App Router routes
-  src/
-    components/ Shared UI and dashboard components
-    lib/        API client and TanStack Query hooks
-    views/      Reusable route/page implementations
-server/       Express API and database access
-docs/         Product notes and roadmap
+client/                 Next.js App Router frontend
+  app/                  Public, dashboard, and admin routes
+  src/components/       Shared site and feature components
+  src/lib/              API/client utilities and related logic
+  src/views/             Reusable views
+  public/                Static images and icons
+server/                 Express 5 API (TypeScript source)
+  src/auth.ts            Session and admin authorization helpers
+  src/index.ts           API routes and server setup
+  src/db/schema.ts       Drizzle PostgreSQL schema
+  src/scripts/           Device simulator
+  drizzle/               SQL migrations
+api/index.ts             Vercel serverless entry importing the API app
+firmware/                PlatformIO ESP32 project
+docs/                    Roadmaps, product notes, and implementation logs
+PROJECT_DOCUMENTATION.md Extended project specification; verify claims against code
+PROJECT_SECURITY_CONTEXT.md Security notes; verify against current implementation
 ```
 
-## Running and checking the project
+## Application routes
 
-Install dependencies separately in `client/` and `server/`. In two terminals:
+Current route entry points are under `client/app/`:
+
+- Public site: `/`, `/about`, `/features`, `/how-it-works`, `/gallery`, `/location`, `/developers`, `/donate`, `/contributions`
+- Public dashboard: `/dashboard`, `/dashboard/overview`, `/dashboard/pledges`, `/dashboard/history`, `/dashboard/report`
+- Admin entry and console: `/admin`, `/admin/login`, `/admin/overview`, `/admin/telemetry`, `/admin/pledges`, `/admin/reports`, `/admin/schedules`, `/admin/settings`
+
+Check `client/app/` before assuming routes or their access rules. The admin layout performs client-side session checks for console pages; server endpoints must remain the security boundary.
+
+## Stack and runtime
+
+- Frontend: Next.js 16 App Router, React 19, TypeScript 6, Tailwind CSS 3, TanStack Query, Recharts, Framer Motion, Radix UI components, and Lucide icons.
+- Backend: Node.js, Express 5, TypeScript, PostgreSQL (`pg`), Drizzle ORM/schema and SQL migrations, Zod validation.
+- Firmware: PlatformIO, ESP32-S3 Arduino framework, ArduinoJson, ESP32Servo, HX711.
+- Development ports: frontend `3001`, API `3000`.
+- In development, `client/next.config.ts` proxies `/api/*` to `API_PROXY_ORIGIN` (defaults to `http://localhost:3000`). Production does not use this Next rewrite.
+- Vercel config rewrites `/api/*` to `/api/index`; `api/index.ts` imports the Express app from `server/src/index`.
+
+Install dependencies in `client/` and `server/` if needed. Start each in its own terminal:
 
 ```powershell
 cd server
@@ -74,21 +65,51 @@ cd client
 npm run dev
 ```
 
-Frontend checks (run from `client/`):
+Useful scripts:
 
-```powershell
-npm run lint
-npm run typecheck
-npm run build
+```text
+client: npm run lint | npm run typecheck | npm run build
+server: npm run build | npm run simulate
 ```
 
-The backend needs correctly configured environment variables and a reachable database for API-backed features. Use the repository's `.env.example` files as templates. **Never paste or commit actual credentials, API keys, session secrets, or database URLs into a chat or this document.**
+The configured `test` scripts currently print that no tests are specified and exit with failure; do not report them as a working test suite.
 
-## Collaboration notes for an AI assistant
+## API capabilities
 
-1. Do not assume you can see the repository. This document is context only; ask the user to share the relevant file, error text, or a small code excerpt before proposing code-specific edits.
-2. Keep changes narrowly scoped, follow existing component and styling patterns, and preserve the design reference.
-3. Distinguish implemented behavior from planned hardware/product capabilities. Ask before treating a mock/demo flow as production-ready.
-4. For API/backend work, consider the database, authentication, and device command lifecycle; surface missing configuration instead of inventing success behavior.
-5. Avoid requesting secrets. Ask for redacted errors and sanitized configuration names/values when needed.
-6. When changing code, recommend or run the smallest relevant lint, typecheck, build, or test command and report what was actually verified.
+The current API in `server/src/index.ts` includes:
+
+- Auth/session: session status, development login, admin login, password change, logout.
+- Station data: readings ingestion, station listing/details/latest reading, alerts, schedules, analytics.
+- Admin: overview, profile, history, alerts/reports/pledges management, commands, audit, settings, station creation.
+- Community: student reports and contributions/pledges.
+- Device command lifecycle: admin queues food/water commands; station authenticates, polls pending commands, and acknowledges execution.
+
+Read the route handlers and schemas before modifying request/response contracts. The API applies Zod validation, Helmet, CORS, and rate limits; preserve the existing validation/error patterns.
+
+## Authentication and secrets
+
+- `server/src/auth.ts` implements the `stray_safe_session` cookie as a signed HMAC-SHA256 session. Production requires `BETTER_AUTH_SECRET`; the development fallback must never be treated as production-ready.
+- Admin email access is restricted by `ALLOWED_EMAIL_DOMAIN` and optionally `ADMIN_EMAILS`. Login behavior also depends on the admin record/configuration in the API and database; inspect the handlers before changing access behavior.
+- Station endpoints use per-station API keys. Never expose or log API keys, session secrets, database URLs, Wi-Fi credentials, or personal contact data.
+- The firmware currently has hardcoded network/API configuration. Do not copy its values into documentation or responses; if modifying provisioning, use a safe configuration approach and treat any real embedded secret as exposed.
+- Use `server/.env.example` as a variable-name reference only. Keep real values in ignored local environment files or deployment secret stores. Do not assume a client `.env.example` exists.
+
+## Data and firmware notes
+
+- Database structures are in `server/src/db/schema.ts`; SQL migrations are in `server/drizzle/`. Check both before altering schema or queries.
+- Firmware sends telemetry about food/water levels, solar voltage, battery, and motion; it polls and acknowledges commands. Current sensor functions return fixed sample values and actuator functions are placeholders, so this is not proof of working hardware integration.
+- Firmware sensor helper headers include water-level and HX711 scale utilities. Verify board/pin calibration and real wiring before claiming those sensors are integrated.
+
+## UI conventions
+
+The visual system is defined in `client/src/index.css` and Tailwind configuration. Brand CSS variables include grape `#756BAA`, sage `#C2D198`, ivory `#FFFFEA`, wisteria `#C0AAEA`, olive `#608460`, ink `#243024`, and muted ink `#4F5E4F`. Inter and JetBrains Mono are imported in the global stylesheet; inspect the layout/styles for other font declarations.
+
+Follow existing page/component patterns and responsive behavior. Keep the requested change narrowly scoped; avoid broad redesigns or introducing a new design system without direction.
+
+## Working instructions
+
+1. Inspect the relevant source, configuration, and nearby patterns before editing. Treat generated/stale documentation as advisory.
+2. Preserve existing behavior and unrelated user changes. At refresh time, these files already had local edits: `client/app/admin/reports/page.tsx`, `client/app/donate/page.tsx`, and `client/src/components/SiteShell.tsx`. Do not overwrite or revert those changes.
+3. Keep changes minimal and type-safe. Update directly related documentation when behavior or setup changes.
+4. Validate with the smallest relevant existing command and report exactly what ran and its result. Do not imply the project was tested if no suitable test exists.
+5. Never add credentials or request that the user paste secrets. Ask for sanitized configuration/errors when necessary.
