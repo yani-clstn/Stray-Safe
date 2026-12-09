@@ -376,7 +376,9 @@ export default function FeaturesPage() {
               const isSelected = idx === activeIndex;
               const isHovered = hoveredIndex === idx;
 
-              const hoverBackground = "transparent";
+              const hoverBackground = isNight
+                  ? "rgba(192,170,234,0.35)"
+                  : sky.softAccent;
 
               const hoverText = isNight ? "#C2D198" : "#608460";
 
