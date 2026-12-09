@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include "power_sensors.h"
 
 const char* WIFI_SSID = "YOUR_WIFI_NAME";
 const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
@@ -9,6 +10,10 @@ const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
 const char* API_BASE = "http://10.137.167.93:3000";
 const char* STATION_ID = "station-02";
 const char* STATION_API_KEY = "straysafe_station_02_secret_key_2026";
+
+// Optional: set explicit ESP32-S3 I2C pins if not using default Wire pins, or leave -1
+const int I2C_SDA_PIN = -1;
+const int I2C_SCL_PIN = -1;
 
 const unsigned long TELEMETRY_INTERVAL_MS = 15000; // 15 seconds
 const unsigned long COMMAND_POLL_INTERVAL_MS = 4000; // 4 seconds
@@ -19,8 +24,8 @@ unsigned long lastCommandPollMs = 0;
 // Replace these with real sensor reads once pins are confirmed
 int readFoodLevel() { return 85; }
 int readWaterLevel() { return 78; }
-float readSolarVoltage() { return 13.2f; }
-float readBatteryPercentage() { return 92.0f; }
+float readSolarVoltage() { return readSolarVoltageV(); }
+float readBatteryPercentage() { return getBatteryPercentage(); }
 bool readMotionEvent() { return false; }
 
 bool runDispenseFood(int grams) {
@@ -61,6 +66,8 @@ void ensureWiFiConnected() {
 
 void sendTelemetryReading() {
   if (WiFi.status() != WL_CONNECTED) return;
+
+  printPowerDiagnostics();
 
   JsonDocument doc;
   doc["stationId"] = STATION_ID;
@@ -165,6 +172,8 @@ void setup() {
   Serial.begin(115200);
   delay(500);
   Serial.println("\n[STRAY SAFE] Booting station-02 firmware...");
+
+  initPowerSensors(I2C_SDA_PIN, I2C_SCL_PIN);
 
   ensureWiFiConnected();
   sendTelemetryReading();
