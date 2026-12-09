@@ -7,6 +7,7 @@ import { rateLimit } from "express-rate-limit";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Pool } from "pg";
+import { put, list } from "@vercel/blob";
 
 import { z } from "zod";
 import {
@@ -151,6 +152,25 @@ const updateContributionSchema = z.object({
   status: pledgeStatusSchema.optional(),
   published: z.boolean().optional(),
 });
+
+const cameraBlobToken =
+  process.env.BLOB_READ_WRITE_TOKEN_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
+
+async function fetchLatestCameraFrame(stationId: string): Promise<ArrayBuffer | null> {
+  const { blobs } = await list({
+    prefix: `cameras/${stationId}/latest.jpg`,
+    limit: 1,
+    ...(cameraBlobToken ? { token: cameraBlobToken } : {}),
+  });
+
+  const latest = blobs[0];
+  if (!latest?.url) return null;
+
+  const res = await fetch(latest.url, { cache: "no-store" });
+  if (!res.ok) return null;
+
+  return res.arrayBuffer();
+}
 
 function formatDropOffWindow(dateStr: string, timeStr?: string, explicitWindow?: string): string {
   const cleanWindow = explicitWindow?.trim();
@@ -464,6 +484,78 @@ app.post("/api/readings", asyncRoute(async (req, res) => {
   await Promise.all(alertsToCreate);
   res.status(201).json({ ok: true });
 }));
+
+// Device frame upload (uses station API key hash check in stations table)
+app.post(
+  "/api/stations/:id/camera/frame",
+  express.raw({ type: "image/jpeg", limit: "2mb" }),
+  requireStation,
+  asyncRoute(async (req, res) => {
+    const stationId = res.locals.stationId as string;
+
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      res.status(400).json({ error: "Empty or invalid JPEG body" });
+      return;
+    }
+
+    const blob = await put(`cameras/${stationId}/latest.jpg`, req.body, {
+      access: "public",
+      contentType: "image/jpeg",
+      allowOverwrite: true,
+      ...(cameraBlobToken ? { token: cameraBlobToken } : {}),
+    });
+
+    res.json({
+      ok: true,
+      stationId,
+      pathname: blob.pathname,
+      updatedAt: new Date().toISOString(),
+    });
+  }),
+);
+
+// Public throttled preview
+app.get(
+  "/api/stations/:id/camera/preview",
+  validateStation,
+  asyncRoute(async (req, res) => {
+    try {
+      const frame = await fetchLatestCameraFrame(String(req.params.id));
+      if (!frame) {
+        res.status(404).json({ error: "Preview unavailable" });
+        return;
+      }
+
+      res.setHeader("Content-Type", "image/jpeg");
+      res.setHeader("Cache-Control", "public, s-maxage=10, stale-while-revalidate=5");
+      res.send(Buffer.from(frame));
+    } catch {
+      res.status(404).json({ error: "Preview offline" });
+    }
+  }),
+);
+
+// Admin full live feed
+app.get(
+  "/api/stations/:id/camera/admin",
+  requireAdmin,
+  validateStation,
+  asyncRoute(async (req, res) => {
+    try {
+      const frame = await fetchLatestCameraFrame(String(req.params.id));
+      if (!frame) {
+        res.status(404).json({ error: "Camera offline" });
+        return;
+      }
+
+      res.setHeader("Content-Type", "image/jpeg");
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.send(Buffer.from(frame));
+    } catch {
+      res.status(404).json({ error: "Camera offline" });
+    }
+  }),
+);
 
 app.post("/api/reports", asyncRoute(async (req, res) => {
   const parsed = createStudentReportSchema.safeParse(req.body);

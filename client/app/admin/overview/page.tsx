@@ -14,6 +14,7 @@ import { Grid } from "@/components/charts/grid";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import { XAxis } from "@/components/charts/x-axis";
 import { YAxis } from "@/components/charts/y-axis";
+import { AdminCameraFeed } from "@/components/AdminCameraFeed";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 const STORAGE_KEY = "straysafe_admin_prefs";
@@ -416,6 +417,12 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       </div>
+
+      {/* Row 4: Admin Live Camera Feed */}
+      <AdminCameraFeed
+        stationId={station?.id ?? "station-02"}
+        refreshIntervalMs={2000}
+      />
     </div>
   );
 }

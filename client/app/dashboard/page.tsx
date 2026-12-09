@@ -9,7 +9,8 @@ import {
   Sun,
   Bell,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "framer-motion";
+import { PublicCameraPreview } from "@/components/PublicCameraPreview";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -520,6 +521,9 @@ export default function PublicDashboardOverviewPage() {
           </div>
         </motion.div>
       </motion.div>
+
+      {/* Row 4: Public Station Camera Preview */}
+      <PublicCameraPreview stationId="station-02" />
     </div>
   );
 }

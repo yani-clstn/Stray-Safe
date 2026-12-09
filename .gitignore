@@ -25,3 +25,4 @@ Thumbs.db
 client/.env.example
 server/.env.example
 firmware/.pio/
+.env*
