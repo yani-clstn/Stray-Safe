@@ -4,10 +4,10 @@
 #include <ArduinoJson.h>
 #include "power_sensors.h"
 
-const char* WIFI_SSID = "YOUR_WIFI_NAME";
-const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
+const char* WIFI_SSID = "nics";
+const char* WIFI_PASS = "SEVENTEEN";
 
-const char* API_BASE = "http://10.137.167.93:3000";
+const char* API_BASE = "https://stray-safe-telemetry.vercel.app";
 const char* STATION_ID = "station-02";
 const char* STATION_API_KEY = "straysafe_station_02_secret_key_2026";
 
