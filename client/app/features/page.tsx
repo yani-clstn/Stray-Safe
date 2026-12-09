@@ -576,7 +576,7 @@ export default function FeaturesPage() {
                     onMouseLeave={() => setIsPulseHovered(false)}
                     style={{
                       backgroundColor: isPulseHovered ? sky.softAccent : "transparent",
-                      color: isNight ? "#3a3163" : sky.accent,
+                      color: isNight ? "#3A3163" : sky.accent,
                       transition: "background-color 0.3s ease, color 0.3s ease",
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer w-fit"
