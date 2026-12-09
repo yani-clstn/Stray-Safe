@@ -559,11 +559,15 @@ export default function FeaturesPage() {
                 {/* Interactive Micro-Pulse Playground */}
                 <div
                   style={{
-                    backgroundColor: sky.panel,
-                    borderColor: sky.border,
+                    backgroundColor: isNight
+                      ? "rgba(36,31,61,0.65)"
+                      : sky.panel,
+                    borderColor: isNight
+                      ? "rgba(192,170,234,0.30)"
+                      : sky.border,
                     transition: "background-color 0.7s ease, border-color 0.7s ease",
                   }}
-                  className="rounded-2xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-2xl border p-3.5 flex flex-row items-center justify-between gap-3"
                 >
                   <button
                     type="button"
