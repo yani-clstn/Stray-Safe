@@ -560,14 +560,14 @@ export default function FeaturesPage() {
                 <div
                   style={{
                     backgroundColor: isNight
-                      ? "rgba(36,31,61,0.65)"
+                      ? "#90b29f42"
                       : sky.panel,
                     borderColor: isNight
-                      ? "rgba(192,170,234,0.30)"
+                      ? "rgba(170, 234, 204, 0.26)"
                       : sky.border,
                     transition: "background-color 0.7s ease, border-color 0.7s ease",
                   }}
-                  className="rounded-2xl border p-3.5 flex flex-row items-center justify-between gap-3"
+                  className="rounded-2xl border p-3 flex flex-row items-center justify-between gap-3"
                 >
                   <button
                     type="button"
@@ -576,7 +576,7 @@ export default function FeaturesPage() {
                     onMouseLeave={() => setIsPulseHovered(false)}
                     style={{
                       backgroundColor: isPulseHovered ? sky.softAccent : "transparent",
-                      color: sky.accent,
+                      color: isNight ? "#3a3163" : sky.accent,
                       transition: "background-color 0.3s ease, color 0.3s ease",
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer w-fit"
@@ -591,7 +591,10 @@ export default function FeaturesPage() {
                     initial={{ opacity: 0.4, scale: 0.97 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.25 }}
-                    style={{ color: sky.secondary }}
+                    style={{
+                      color: isNight ? "#C2D198" : sky.secondary,
+                      transition: "color 0.7s ease",
+                    }}
                     className="text-[11px] font-semibold"
                   >
                     {pulseKey > 0
