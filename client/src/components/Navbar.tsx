@@ -58,7 +58,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-4 md:flex lg:gap-8">
+        <nav aria-label="Main navigation" className="hidden items-center gap-4 lg:flex lg:gap-8">
           {(isDevelopersPage ? links.filter(({ href }) => href !== "/") : links).map(
             ({ label, href }) => (
               <Link
@@ -107,7 +107,7 @@ export default function Navbar() {
         </nav>
 
         {/* Mobile Menu Button */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
             aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
@@ -122,7 +122,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer Menu */}
       <div
-        className={`overflow-hidden border-t border-[#756BAA]/15 bg-[#FFFFEA]/95 transition-[max-height,opacity] duration-200 md:hidden ${
+        className={`overflow-hidden border-t border-[#756BAA]/15 bg-[#FFFFEA]/95 transition-[max-height,opacity] duration-200 lg:hidden ${
           mobileOpen ? "max-h-[560px] opacity-100" : "max-h-0 opacity-0"
         }`}
       >

@@ -112,18 +112,18 @@ export default function DashboardHistoryPage({
 
   return (
     <div
-      className={`${greatVibes.variable} ${syne.variable} min-h-full text-[#243024] space-y-6`}
+      className={`${greatVibes.variable} ${syne.variable} min-h-full space-y-6`}
     >
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-[family-name:var(--font-syne)] text-2xl sm:text-4xl font-bold text-[#608460]">
+          <h1 className="ss-page-title font-[family-name:var(--font-syne)] text-2xl sm:text-4xl text-[var(--time-secondary)]">
             Station{" "}
-            <span className="font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA]">
+            <span className="ss-page-script font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl text-[var(--time-accent)]">
               History
             </span>
           </h1>
-          <p className="text-xs sm:text-sm text-[#4F5E4F]">
+          <p className="text-xs sm:text-sm text-[var(--time-muted)]">
             Recent automated feeding cycles, water refills, and station telemetry activity.
           </p>
         </div>
@@ -131,19 +131,19 @@ export default function DashboardHistoryPage({
 
       {/* Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-[#756BAA]/20 bg-white/95 p-4 shadow-xs">
+        <div className="ss-time-card rounded-2xl border border-[#756BAA]/20 bg-white/95 p-4 shadow-xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Logged Events
           </p>
           <p className="mt-1 text-2xl font-extrabold text-[#756BAA]">{entries.length}</p>
         </div>
-        <div className="rounded-2xl border border-[#756BAA]/20 bg-white/95 p-4 shadow-xs">
+        <div className="ss-time-card rounded-2xl border border-[#756BAA]/20 bg-white/95 p-4 shadow-xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Feeding Cycles
           </p>
           <p className="mt-1 text-2xl font-extrabold text-[#243024]">{feedingCount}</p>
         </div>
-        <div className="rounded-2xl border border-[#756BAA]/20 bg-white/95 p-4 shadow-xs">
+        <div className="ss-time-card rounded-2xl border border-[#756BAA]/20 bg-white/95 p-4 shadow-xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Water Refills
           </p>
@@ -152,7 +152,7 @@ export default function DashboardHistoryPage({
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="rounded-2xl border border-[#756BAA]/20 bg-white/95 p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="ss-time-card rounded-2xl border border-[#756BAA]/20 bg-white/95 p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {(["All", "Feeding", "Water Refill", "Station Log"] as const).map((tab) => {
             const active = typeFilter === tab;
@@ -187,7 +187,7 @@ export default function DashboardHistoryPage({
 
       {/* History Timeline / Cards */}
       {filteredEntries.length === 0 ? (
-        <div className="rounded-3xl border border-[#756BAA]/20 bg-white/95 p-8 text-center space-y-2">
+        <div className="ss-time-card rounded-3xl border border-[#756BAA]/20 bg-white/95 p-8 text-center space-y-2">
           <Sparkles className="h-6 w-6 text-[#756BAA] mx-auto" />
           <p className="text-sm font-bold text-[#243024]">No matching history logs</p>
           <p className="text-xs text-[#4F5E4F]">
@@ -199,7 +199,7 @@ export default function DashboardHistoryPage({
           {filteredEntries.map((item) => (
             <article
               key={item.id}
-              className="rounded-3xl border border-[#756BAA]/20 bg-white/95 p-4 sm:p-5 shadow-xs hover:border-[#756BAA]/45 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="ss-time-card rounded-3xl border border-[#756BAA]/20 bg-white/95 p-4 sm:p-5 shadow-xs hover:border-[#756BAA]/45 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3.5 min-w-0">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#C0AAEA]/25">

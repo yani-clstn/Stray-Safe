@@ -13,6 +13,7 @@ import {
   Sparkles,
   PawPrint,
 } from "lucide-react";
+import { useTimeTheme } from "@/components/TimeThemeProvider";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -66,6 +67,10 @@ const CARE_PILLARS: CarePillar[] = [
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 export default function AboutPage() {
+  const { stage: skyStage, palette: sky } = useTimeTheme();
+
+  const isNight = skyStage === "night";
+
   const [focusView, setFocusView] = useState<"both" | "challenge" | "solution">(
     "both"
   );
@@ -91,7 +96,17 @@ export default function AboutPage() {
   return (
     <div
       ref={pageRef}
-      className={`${greatVibes.variable} ${syne.variable} relative min-h-screen bg-[#FFFFEA] text-[#243024] overflow-x-clip`}
+      style={{
+        background: `linear-gradient(
+          180deg,
+          ${sky.skyTop} 0%,
+          ${sky.skyMid} 56%,
+          ${sky.skyBottom} 100%
+        )`,
+        color: sky.text,
+        transition: "background 1s ease, color 1s ease",
+      }}
+      className={`${greatVibes.variable} ${syne.variable} relative min-h-screen overflow-x-clip`}
     >
       {/* Animated Background Canvas */}
       <div
@@ -100,12 +115,9 @@ export default function AboutPage() {
       >
         <motion.div
           animate={{
-            background:
-              bridgeBalance < 40
-                ? "radial-gradient(circle at 18% 22%, rgba(192,170,234,0.34), transparent 55%), radial-gradient(circle at 82% 72%, rgba(117,107,170,0.18), transparent 55%)"
-                : bridgeBalance > 65
-                  ? "radial-gradient(circle at 80% 24%, rgba(194,209,152,0.45), transparent 55%), radial-gradient(circle at 22% 75%, rgba(96,132,96,0.18), transparent 55%)"
-                  : "radial-gradient(circle at 20% 25%, rgba(192,170,234,0.32), transparent 52%), radial-gradient(circle at 82% 68%, rgba(194,209,152,0.38), transparent 55%)",
+            background: `radial-gradient(
+              circle at 18% 22%, ${sky.glowOne},transparent 55%),
+            radial-gradient(circle at 82% 72%,${sky.glowTwo},transparent 55%)`,
           }}
           transition={{ duration: 0.7 }}
           className="absolute inset-0"
@@ -171,7 +183,8 @@ export default function AboutPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: EASE }}
-              className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#756BAA]"
+              style={{ color: sky.accent }}
+              className="text-[11px] font-bold uppercase tracking-[0.2em] transition-colors duration-700"
             >
               About Stray Safe &middot; CvSU - Imus Campus
             </motion.p>
@@ -180,10 +193,14 @@ export default function AboutPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
-              className="font-[family-name:var(--font-syne)] text-3xl sm:text-5xl font-extrabold tracking-tight text-[#243024]"
+              style={{ color: sky.text }}
+              className="ss-page-title font-[family-name:var(--font-syne)] text-3xl sm:text-5xl transition-colors duration-700"
             >
               Our Care,{" "}
-              <span className="font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl font-normal text-[#756BAA]">
+              <span
+                style={{ color: sky.accent }}
+                className="ss-page-script font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl transition-colors duration-700"
+              >
                 Our Mission
               </span>
             </motion.h1>
@@ -257,18 +274,37 @@ export default function AboutPage() {
               }}
               transition={{ duration: 0.45, ease: EASE }}
               whileHover={{ y: -4 }}
-              className="rounded-[2rem] border border-[#756BAA]/20 bg-white/90 backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4"
+              style={{
+                backgroundColor: sky.card,
+                borderColor: sky.border,
+                color: sky.text,
+              }}
+              className="rounded-[2rem] border backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4 transition-colors duration-700"
             >
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#C0AAEA]/30 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#756BAA]">
-                <PawPrint className="h-3.5 w-3.5" />
-                <span>The Challenge</span>
-              </div>
+            <div
+              style={{
+                color: isNight ? "#3C345F" : "#756BAA",
+                backgroundColor: isNight
+                  ? "rgba(192,170,234,0.30)"
+                  : "rgba(192,170,234,0.30)",
+              }}
+              className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase transition-colors duration-700"
+            >
+              <PawPrint className="h-3.5 w-3.5" />
+              <span>The Challenge</span>
+            </div>
 
-              <h2 className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-bold text-[#243024]">
+              <h2
+                style={{ color: sky.text }}
+                className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-bold transition-colors duration-700"
+              >
                 Uncertainty Between Meals &amp; Care
               </h2>
 
-              <p className="text-xs sm:text-sm leading-relaxed text-[#4F5E4F]">
+              <p
+                style={{ color: sky.muted }}
+                className="text-xs sm:text-sm leading-relaxed transition-colors duration-700"
+              >
                 Stray animals on university campuses face constant uncertainty, often
                 struggling to find dependable food sources, clean water, and regular
                 care. Managing campus strays humanely is a collective challenge that
@@ -278,28 +314,47 @@ export default function AboutPage() {
           )}
 
           {(focusView === "both" || focusView === "solution") && (
-            <motion.article
-              layout
-              initial={{ opacity: 0, y: 20 }}
-              animate={{
-                opacity: bridgeBalance < 25 && focusView === "both" ? 0.72 : 1,
-                y: 0,
-                scale: bridgeBalance > 62 ? 1.015 : 1,
-              }}
-              transition={{ duration: 0.45, ease: EASE }}
-              whileHover={{ y: -4 }}
-              className="rounded-[2rem] border border-[#608460]/30 bg-white/92 backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4"
-            >
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#C2D198]/45 px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase text-[#608460]">
+              <motion.article
+                layout
+                initial={{ opacity: 0, y: 20 }}
+                animate={{
+                  opacity: bridgeBalance < 25 && focusView === "both" ? 0.72 : 1,
+                  y: 0,
+                  scale: bridgeBalance > 62 ? 1.015 : 1,
+                }}
+                transition={{ duration: 0.45, ease: EASE }}
+                whileHover={{ y: -4 }}
+                style={{
+                  backgroundColor: sky.card,
+                  borderColor: sky.border,
+                  color: sky.text,
+                }}
+                className="rounded-[2rem] border backdrop-blur-md p-6 sm:p-8 shadow-xs space-y-4 transition-colors duration-700"
+              >
+              <div
+                style={{
+                  color: isNight ? "#C2D198" : "#608460",
+                  backgroundColor: isNight
+                    ? "rgba(96,132,96,0.45)"
+                    : "rgba(194,209,152,0.45)",
+                }}
+                className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-widest uppercase transition-colors duration-700"
+              >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Our Solution</span>
               </div>
 
-              <h2 className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-bold text-[#243024]">
+              <h2
+                style={{ color: sky.text }}
+                className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-bold transition-colors duration-700"
+              >
                 Smart Telemetry &amp; Community Pledges
               </h2>
-
-              <p className="text-xs sm:text-sm leading-relaxed text-[#4F5E4F]">
+              
+              <p
+                style={{ color: sky.muted }}
+                className="text-xs sm:text-sm leading-relaxed transition-colors duration-700"
+              >
                 StraySafe bridges the gap through smart campus animal welfare. By
                 deploying automated, solar-powered IoT telemetry stations at key
                 campus locations, we ensure consistent, scheduled feeding cycles and

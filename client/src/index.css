@@ -61,6 +61,41 @@
   --ss-ink: #243024;
   --ss-muted-ink: #4F5E4F;
   --ss-soft-green: #608460;
+  --chart-1: #2bb673;
+  --chart-2: #756BAA;
+  --chart-3: #608460;
+  --chart-4: #C0AAEA;
+  --chart-5: #8c4a1c;
+  --chart-positive: #2bb673;
+  --chart-negative: #b91c1c;
+  --chart-background: #FFFFEA;
+  --chart-foreground: #243024;
+  --chart-foreground-muted: #6b7280;
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: #756BAA;
+  --chart-grid: #e5e7eb;
+  --chart-brush-border: var(--chart-grid);
+  --chart-tooltip-background: #ffffff;
+  --chart-tooltip-foreground: #243024;
+  --chart-tooltip-muted: #4F5E4F;
+  --chart-marker-background: #FFFFEA;
+  --chart-marker-border: #e5e7eb;
+  --chart-marker-foreground: #243024;
+  --chart-label: #6b7280;
+  --chart-scale-mix: #ffffff;
+  --chart-scale-01: #f3f4f6;
+  --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
+  --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix));
+  --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix));
+  --chart-scale-05: var(--chart-1);
+  --chart-scale-pattern-color: #ffffff;
+  --chart-indicator-color: #243024;
+  --chart-indicator-secondary-color: #e5e7eb;
+  --chart-marker-badge-background: #243024;
+  --chart-marker-badge-foreground: #FFFFEA;
+  --chart-segment-background: rgb(117 107 170 / 0.08);
+  --chart-segment-line: rgb(117 107 170 / 0.35);
 }
 
 .bg-stray-canvas {
@@ -68,6 +103,61 @@
     radial-gradient(circle at top right, rgba(192, 170, 234, 0.28), transparent 42%),
     radial-gradient(circle at bottom left, rgba(194, 209, 152, 0.35), transparent 48%),
     #FFFFEA;
+}
+
+.time-theme-canvas {
+  background:
+    radial-gradient(ellipse at 16% 18%, var(--time-glow-one), transparent 48%),
+    radial-gradient(ellipse at 84% 78%, var(--time-glow-two), transparent 54%),
+    linear-gradient(
+      180deg,
+      var(--time-sky-top) 0%,
+      var(--time-sky-mid) 56%,
+      var(--time-sky-bottom) 100%
+    );
+  color: var(--time-text);
+  transition: background 1s ease, color 1s ease;
+}
+
+.time-theme-canvas .ss-time-card {
+  background-color: var(--time-card) !important;
+  background-image: none !important;
+  border-color: var(--time-border) !important;
+  color: var(--time-text);
+  backdrop-filter: blur(14px);
+  transition: background-color 700ms ease, border-color 700ms ease,
+    color 700ms ease;
+}
+
+.time-theme-canvas .ss-time-card:hover {
+  border-color: var(--time-accent) !important;
+}
+
+.time-theme-canvas .ss-time-card[data-selected="true"] {
+  background-color: var(--time-soft-accent) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#243024]"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-900"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-800"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-slate-100"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-text) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#4F5E4F]"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-700"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-500"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-stone-400"]:not(input):not(textarea):not(select):not(button),
+.time-theme-canvas .ss-time-card [class*="text-slate-400"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-muted) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#608460]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-secondary) !important;
+}
+
+.time-theme-canvas .ss-time-card [class*="text-[#756BAA]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-accent) !important;
 }
 
 @layer base {
@@ -78,7 +168,43 @@
       #FFFFEA;
     color: var(--ss-ink, #243024);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
+    font-kerning: normal;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-syne), 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  p {
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  .ss-page-title {
+    font-family: var(--font-syne), 'Inter', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .ss-page-script {
+    display: inline-block;
+    font-family: var(--font-script), cursive;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 0.95;
   }
 }
 
@@ -97,11 +223,46 @@
 
     --border: 252 15% 24%;
     --ring: 270 55% 73%;              /* Wisteria (#C0AAEA) focus ring */
+    --chart-1: #86efac;
+    --chart-2: #C0AAEA;
+    --chart-3: #608460;
+    --chart-4: #C0AAEA;
+    --chart-5: #FFFFEA;
+    --chart-positive: #86efac;
+    --chart-negative: #f87171;
+    --chart-background: #211d31;
+    --chart-foreground: #FFFFEA;
+    --chart-foreground-muted: #cbd5e1;
+    --chart-line-primary: var(--chart-1);
+    --chart-line-secondary: var(--chart-2);
+    --chart-crosshair: #C0AAEA;
+    --chart-grid: rgb(255 255 255 / 0.15);
+    --chart-brush-border: var(--chart-grid);
+    --chart-tooltip-background: #262238;
+    --chart-tooltip-foreground: #FFFFEA;
+    --chart-tooltip-muted: #cbd5e1;
+    --chart-marker-background: #211d31;
+    --chart-marker-border: #4b4560;
+    --chart-marker-foreground: #FFFFEA;
+    --chart-label: #cbd5e1;
+    --chart-scale-mix: #211d31;
+    --chart-scale-01: #343047;
+    --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
+    --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix));
+    --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix));
+    --chart-scale-05: var(--chart-1);
+    --chart-scale-pattern-color: #211d31;
+    --chart-indicator-color: #FFFFEA;
+    --chart-indicator-secondary-color: #211d31;
+    --chart-marker-badge-background: #FFFFEA;
+    --chart-marker-badge-foreground: #243024;
+    --chart-segment-background: rgb(192 170 234 / 0.15);
+    --chart-segment-line: rgb(255 255 255 / 0.25);
   }
 
 body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.01em; /* Gives a tighter, modern UI feel */
+    letter-spacing: 0;
   }
 
   code, pre {

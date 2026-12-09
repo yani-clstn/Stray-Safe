@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Menu,
+  X,
   UserCircle2,
   LogOut,
   LayoutDashboard,
@@ -36,6 +37,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [adminName, setAdminName] = useState("Administrator");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -138,27 +140,48 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen flex bg-stray-canvas text-[#243024]">
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close admin navigation"
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-40 bg-[#243024]/45 lg:hidden"
+        />
+      )}
+
       <aside
-        className={`${
-          collapsed ? "w-20" : "w-64"
-        } shrink-0 bg-[#756BAA] text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
+        id="admin-sidebar"
+        className={`fixed inset-y-0 left-0 z-50 w-64 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        } ${
+          collapsed ? "lg:w-20" : "lg:w-64"
+        } lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 bg-[#756BAA] text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
       >
         <div
-          className={`flex ${collapsed ? "justify-center" : "justify-end"} p-5`}
+          className={`flex ${collapsed ? "lg:justify-center" : "justify-end"} p-5`}
         >
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label="Toggle sidebar"
-            className="p-1.5 rounded-lg hover:bg-white/15 transition"
+            aria-expanded={!collapsed}
+            className="hidden lg:block p-1.5 rounded-lg hover:bg-white/15 transition"
           >
             <Menu className="w-6 h-6 text-[#FFFFEA]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close admin navigation"
+            className="lg:hidden p-1.5 rounded-lg hover:bg-white/15 transition"
+          >
+            <X className="w-6 h-6 text-[#FFFFEA]" />
           </button>
         </div>
 
         <div
           className={`px-5 pb-7 flex items-center ${
-            collapsed ? "justify-center" : "gap-3"
+            collapsed ? "gap-3 lg:justify-center lg:gap-0" : "gap-3"
           }`}
         >
           {avatarUrl ? (
@@ -170,14 +193,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           ) : (
             <UserCircle2 className="w-10 h-10 shrink-0 stroke-[1.75] text-[#C2D198]" />
           )}
-          {!collapsed && (
-            <div className="leading-tight overflow-hidden">
-              <p className="font-bold text-sm truncate text-[#FFFFEA]">
-                {adminName}
-              </p>
-              <p className="text-xs text-[#C0AAEA]">Administrator</p>
-            </div>
-          )}
+          <div className={`leading-tight overflow-hidden ${collapsed ? "lg:hidden" : ""}`}>
+            <p className="font-bold text-sm truncate text-[#FFFFEA]">
+              {adminName}
+            </p>
+            <p className="text-xs text-[#C0AAEA]">Administrator</p>
+          </div>
         </div>
 
         <nav className="flex flex-col gap-1.5">
@@ -189,8 +210,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 key={item.href}
                 href={item.href}
                 title={collapsed ? item.label : undefined}
+                onClick={() => setMobileOpen(false)}
                 className={`relative flex items-center ${
-                  collapsed ? "justify-center px-0" : "gap-3.5 px-6"
+                  collapsed
+                    ? "gap-3.5 px-6 lg:justify-center lg:gap-0 lg:px-0"
+                    : "gap-3.5 px-6"
                 } py-3.5 text-sm font-bold transition ${
                   isActive
                     ? "bg-gradient-to-r from-[#C0AAEA]/35 to-transparent text-[#FFFFEA]"
@@ -201,26 +225,43 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   <span className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#C2D198] rounded-r" />
                 )}
                 <Icon className="w-5 h-5 shrink-0 stroke-[2]" />
-                {!collapsed && <span>{item.label}</span>}
+                <span className={collapsed ? "lg:hidden" : undefined}>
+                  {item.label}
+                </span>
               </Link>
             );
           })}
 
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => {
+              setMobileOpen(false);
+              void handleSignOut();
+            }}
             title={collapsed ? "Sign Out" : undefined}
             className={`mt-2 flex items-center ${
-              collapsed ? "justify-center px-0" : "gap-3.5 px-6"
+              collapsed
+                ? "gap-3.5 px-6 lg:justify-center lg:gap-0 lg:px-0"
+                : "gap-3.5 px-6"
             } py-3.5 text-sm font-bold text-[#FFFFEA]/90 hover:bg-white/10 hover:text-[#FFFFEA] transition`}
           >
             <LogOut className="w-5 h-5 shrink-0 stroke-[2]" />
-            {!collapsed && <span>Sign Out</span>}
+            <span className={collapsed ? "lg:hidden" : undefined}>Sign Out</span>
           </button>
         </nav>
       </aside>
 
-      <main className="flex-1 min-w-0 p-6 md:p-8 max-w-6xl w-full mx-auto">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+        <button
+          type="button"
+          aria-controls="admin-sidebar"
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen(true)}
+          className="mb-4 inline-flex items-center gap-2 rounded-xl border border-[#756BAA]/20 bg-white/90 px-3 py-2 text-sm font-semibold text-[#756BAA] shadow-sm lg:hidden"
+        >
+          <Menu className="h-4 w-4" />
+          Admin menu
+        </button>
         {children}
       </main>
     </div>

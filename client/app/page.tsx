@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +13,7 @@ import {
   Sparkles,
   PawPrint,
 } from "lucide-react";
+import { getCampusHour, useTimeTheme } from "@/components/TimeThemeProvider";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -120,19 +121,45 @@ const STARS = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-function getInterpolatedStage(progress: number): StagePreset {
-  if (progress < 30) return STAGES[0];
-  if (progress < 60) return STAGES[1];
-  if (progress < 84) return STAGES[2];
-  return STAGES[3];
-}
-
 export default function HomePage() {
-  const [timeline, setTimeline] = useState<number>(16);
+  const [currentTime, setCurrentTime] = useState<Date | null>(null);
+  const { stage: skyStage } = useTimeTheme();
+
   const [dogHappyCount, setDogHappyCount] = useState(0);
   const [catTwitchCount, setCatTwitchCount] = useState(0);
 
-  const stage = useMemo(() => getInterpolatedStage(timeline), [timeline]);
+  // Automatically update the clock every second
+  useEffect(() => {
+    // Get the actual time after the page loads in the browser
+    const updateTime = () => {
+      setCurrentTime(new Date());
+    };
+
+    updateTime();
+
+    // Update the clock every second
+    const interval = setInterval(updateTime, 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Calculate actual time progress throughout the day
+  const timeline = currentTime
+    ? ((getCampusHour(currentTime) * 60 + currentTime.getMinutes()) / 1440) * 100
+    : 16;
+
+  const stage = STAGES.find((preset) => preset.id === skyStage) ?? STAGES[0];
+
+  // Display actual local time
+  const actualTime = currentTime
+    ? currentTime.toLocaleTimeString("en-PH", {
+      timeZone: "Asia/Manila",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+      })
+    : "--:--:--";
 
   const orbXPercent = 10 + (timeline / 100) * 80;
   const arcHeightOffset = Math.sin((timeline / 100) * Math.PI) * 115;
@@ -145,7 +172,7 @@ export default function HomePage() {
 
   return (
     <div
-      className={`${greatVibes.variable} ${syne.variable} min-h-screen bg-[#FFFFEA] text-[#243024] overflow-x-clip`}
+      className={`${greatVibes.variable} ${syne.variable} min-h-screen overflow-x-clip`}
     >
       <section className="relative min-h-[600px] sm:min-h-[650px] flex flex-col justify-between overflow-hidden border-b border-[#756BAA]/20">
         {/* 1. Dynamic Sky Gradient Backdrop */}
@@ -244,14 +271,14 @@ export default function HomePage() {
               const Icon = item.Icon;
               const active = stage.id === item.id;
               return (
-                <motion.button
+                <motion.div
                   key={item.id}
-                  type="button"
+                  // type="button"
                   aria-label={item.label}
                   title={item.label}
-                  whileHover={{ scale: 1.08 }}
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => setTimeline(item.progress)}
+                  // whileHover={{ scale: 1.08 }}
+                  // whileTap={{ scale: 0.94 }}
+                  // onClick={() => setTimeline(item.progress)}
                   className={`relative h-8 w-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     active
                       ? "bg-[#756BAA] text-[#FFFFEA] shadow-2xs"
@@ -261,7 +288,7 @@ export default function HomePage() {
                   }`}
                 >
                   <Icon className="h-4 w-4" />
-                </motion.button>
+                </motion.div>
               );
             })}
           </div>
@@ -273,15 +300,16 @@ export default function HomePage() {
                 : "bg-white/75 text-[#243024] border-[#756BAA]/20"
             }`}
           >
-            <span className="tabular-nums">{stage.timeStr}</span>
+            <span className="tabular-nums whitespace-nowrap">{actualTime}</span>
             <input
-              aria-label="Day to night time scrubber"
+              aria-label="Automatic day to night progress"
               type="range"
               min={0}
               max={100}
               value={timeline}
-              onChange={(e) => setTimeline(Number(e.target.value))}
-              className="w-24 sm:w-32 accent-[#756BAA] cursor-pointer"
+              readOnly
+              tabIndex={-1}
+              className="w-24 sm:w-32 accent-[#756BAA] cursor-default pointer-events-none"
             />
           </div>
         </div>
@@ -293,7 +321,7 @@ export default function HomePage() {
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE }}
-              className="font-[family-name:var(--font-syne)] text-4xl sm:text-5xl lg:text-[3.55rem] font-extrabold tracking-tight leading-[1.05]"
+              className="ss-page-title font-[family-name:var(--font-syne)] text-4xl sm:text-5xl lg:text-[3.55rem] font-extrabold"
             >
               <span
                 className={`block transition-colors duration-500 ${
@@ -309,7 +337,7 @@ export default function HomePage() {
               >
                 for{" "}
                 <span
-                  className={`font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl lg:text-[4.3rem] font-normal transition-colors duration-500 ${
+                  className={`ss-page-script font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl lg:text-[4.3rem] transition-colors duration-500 ${
                     isDark ? "text-[#C0AAEA]" : "text-[#756BAA]"
                   }`}
                 >
