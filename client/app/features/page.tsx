@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+
 const syne = Syne({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
@@ -375,9 +376,7 @@ export default function FeaturesPage() {
               const isSelected = idx === activeIndex;
               const isHovered = hoveredIndex === idx;
 
-              const hoverBackground = isNight
-                ? "rgba(192,170,234,0.35)"
-                : sky.softAccent;
+              const hoverBackground = "transparent";
 
               const hoverText = isNight ? "#C2D198" : "#608460";
 
@@ -507,7 +506,7 @@ export default function FeaturesPage() {
                   style={{
                     backgroundColor: sky.softAccent,
                     color: sky.accent,
-                    transition: "background-color 0.7s ease, color 0.7s ease",
+                    transition: "color 0.7s ease",
                   }}
                   className="flex h-11 w-11 items-center justify-center rounded-2xl"
                 >
@@ -559,11 +558,11 @@ export default function FeaturesPage() {
                     type="button"
                     onClick={() => setPulseKey((k) => k + 1)}
                     style={{
-                      backgroundColor: sky.softAccent,
+                      backgroundColor: "transparent",
                       color: sky.accent,
-                      transition: "background-color 0.7s ease, color 0.7s ease",
+                      transition: "background-color 0.3s ease, color 0.3s ease",
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer w-fit"
+                    className="inline-flex items-center gap-1.5 rounded-xl hover:bg-[#756BAA]/15 px-3 py-1.5 text-xs font-bold cursor-pointer w-fit"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{currentFeature.interactiveLabel}</span>
