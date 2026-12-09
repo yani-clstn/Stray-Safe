@@ -198,6 +198,7 @@ export default function FeaturesPage() {
   const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
   const [pulseKey, setPulseKey] = useState(0)
+  const [isPulseHovered, setIsPulseHovered] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   ;
 
@@ -559,12 +560,14 @@ export default function FeaturesPage() {
                   <button
                     type="button"
                     onClick={() => setPulseKey((k) => k + 1)}
+                    onMouseEnter={() => setIsPulseHovered(true)}
+                    onMouseLeave={() => setIsPulseHovered(false)}
                     style={{
-                      backgroundColor: "transparent",
+                      backgroundColor: isPulseHovered ? sky.softAccent : "transparent",
                       color: sky.accent,
                       transition: "background-color 0.3s ease, color 0.3s ease",
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl hover:bg-[#756BAA]/15 px-3 py-1.5 text-xs font-bold cursor-pointer w-fit"
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer w-fit"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{currentFeature.interactiveLabel}</span>
