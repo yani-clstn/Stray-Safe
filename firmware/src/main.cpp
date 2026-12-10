@@ -4,30 +4,24 @@
 #include <NetworkClientSecure.h>
 #include <ArduinoJson.h>
 #include <Wire.h>
-#include "HX711.h"
 #include <Adafruit_INA219.h>
 #include <ESP32Servo.h>
-
-// --- Wi-Fi & Backend Config ---
-const char* WIFI_SSID = "nics";
-const char* WIFI_PASS = "SEVENTEEN";
-
-const char* API_BASE        = "https://stray-safe-telemetry.vercel.app";
-const char* STATION_ID      = "station-01";
-const char* STATION_API_KEY = "straysafe_station_01_secret_key_2026";
+#include "secrets.h"
+#include "hx711_scale.h"
 
 // --- ESP32 Dev Module Pin Map ---
 // Note: Verify physical SDA/SCL wiring on your INA219 module
-constexpr int INA219_SDA_PIN  = 21;
-constexpr int INA219_SCL_PIN  = 22;
-constexpr int VOLTAGE_25V_PIN = 34; // ADC1 input (keep <= 3.3V via divider)
-constexpr int SERVO_PIN       = 27; // MG996R signal (external 5V-6V power + common GND)
-constexpr int HX711_DT_PIN    = 25;
-constexpr int HX711_SCK_PIN   = 26;
+constexpr int INA219_SDA_PIN   = 21;
+constexpr int INA219_SCL_PIN   = 22;
+constexpr int VOLTAGE_25V_PIN  = 34; // ADC1 input (keep <= 3.3V via divider)
+constexpr int SERVO_PIN        = 27; // MG996R signal (external 5V-6V power + common GND)
+constexpr int HX711_DT_PIN     = 25;
+constexpr int HX711_SCK_PIN    = 26;
 constexpr int WATER_SENSOR_PIN = 33; // Non-contact water level sensor S (<= 3.3V)
 constexpr int CAM_TRIGGER_PIN  = 32; // AI-Thinker ESP32-CAM U0T signal input
 
 // --- Calibration & Mechanism Constants (Tune to your hardware) ---
+constexpr float HX711_CAL_FACTOR   = 730.0f; // Starting factor from groupmate test; verify with known weight
 constexpr float FOOD_MAX_GRAMS     = 800.0f; // Max capacity for foodLevel %
 constexpr float ADC_MAX_VOLTS      = 3.3f;
 constexpr float V25_DIVIDER_SCALE  = 5.0f;   // Multiply pin voltage by divider ratio to get source V
@@ -48,22 +42,22 @@ unsigned long lastWiFiCheckMs    = 0;
 bool          wifiConnecting     = false;
 unsigned long wifiConnectStartMs = 0;
 
-HX711          scale;
+Hx711Scale      foodScale(HX711_DT_PIN, HX711_SCK_PIN, HX711_CAL_FACTOR);
 Adafruit_INA219 ina219;
-Servo          feederServo;
-bool           ina219Ready = false;
+Servo           feederServo;
+bool            ina219Ready = false;
 
 float readFoodGrams() {
-  if (!scale.is_ready()) return 0.0f;
-  // Replace scale.read() with scale.get_units(3) once scale.set_scale(...) is calibrated
-  long raw = scale.read();
-  return (raw > 0) ? static_cast<float>(raw) : 0.0f;
+  WeightReading reading = foodScale.readNonBlocking(1);
+  if (!reading.ready || reading.weightGrams <= 0.0f) {
+    return 0.0f;
+  }
+  return reading.weightGrams;
 }
 
 int readFoodLevel() {
-  if (!scale.is_ready() || FOOD_MAX_GRAMS <= 0.0f) return 0;
-  float grams = scale.get_units(1);
-  if (grams <= 0.0f) return 0;
+  if (FOOD_MAX_GRAMS <= 0.0f) return 0;
+  float grams = readFoodGrams();
   int pct = static_cast<int>((grams / FOOD_MAX_GRAMS) * 100.0f);
   return constrain(pct, 0, 100);
 }
@@ -81,12 +75,11 @@ float readScaled25VVoltage() {
 }
 
 float readSolarVoltage() {
-  // Using INA219 bus voltage or scaled 25V sensor depending on how solar vs. battery is wired
   if (ina219Ready) {
     float busV = ina219.getBusVoltage_V();
     if (busV > 0.1f) return busV;
   }
-  return readScaled25VVoltage();
+  return 0.0f;
 }
 
 float readBatteryPercentage() {
@@ -151,12 +144,12 @@ void sendTelemetryReading() {
   if (WiFi.status() != WL_CONNECTED) return;
 
   JsonDocument doc;
-  doc["stationId"] = STATION_ID;
-  doc["foodLevel"] = readFoodLevel();
-  doc["waterLevel"] = readWaterLevel();
-  doc["solarVoltage"] = serialized(String(readSolarVoltage(), 2));
+  doc["stationId"]         = STATION_ID;
+  doc["foodLevel"]         = readFoodLevel();
+  doc["waterLevel"]        = readWaterLevel();
+  doc["solarVoltage"]      = serialized(String(readSolarVoltage(), 2));
   doc["batteryPercentage"] = serialized(String(readBatteryPercentage(), 1));
-  doc["motionEvent"] = readMotionEvent();
+  doc["motionEvent"]       = readMotionEvent();
 
   String payload;
   serializeJson(doc, payload);
@@ -181,11 +174,14 @@ void sendTelemetryReading() {
   http.end();
 }
 
-void ackCommand(const char* cmdId, const char* status) {
+void ackCommand(const char* cmdId, const char* status, int gramsDispensed = -1) {
   if (WiFi.status() != WL_CONNECTED || cmdId == nullptr || strlen(cmdId) == 0) return;
 
   JsonDocument ackDoc;
   ackDoc["status"] = status;
+  if (gramsDispensed >= 0) {
+    ackDoc["gramsDispensed"] = gramsDispensed;
+  }
 
   String ackPayload;
   serializeJson(ackDoc, ackPayload);
@@ -255,13 +251,14 @@ void pollAndExecuteCommands() {
     bool ok = false;
     if (strcmp(type, "feed") == 0 || strcmp(type, "dispense_food") == 0 || strcmp(type, "food") == 0) {
       ok = runDispenseFood(amount);
+      ackCommand(cmdId, ok ? "executed" : "failed", ok ? amount : -1);
     } else if (strcmp(type, "water") == 0 || strcmp(type, "dispense_water") == 0) {
       ok = runDispenseWater(amount);
+      ackCommand(cmdId, ok ? "executed" : "failed");
     } else {
       Serial.printf("[CMD] Unknown command type '%s' for id '%s'\n", type, cmdId);
+      ackCommand(cmdId, "failed");
     }
-
-    ackCommand(cmdId, ok ? "executed" : "failed");
   }
 }
 
@@ -280,9 +277,7 @@ void setup() {
     Serial.println("[WARN] INA219 not detected. Check SDA/SCL/VCC/GND.");
   }
 
-  scale.begin(HX711_DT_PIN, HX711_SCK_PIN);
-  // scale.set_scale(YOUR_CALIBRATION_FACTOR);
-  // scale.tare();
+  foodScale.begin(true);
 
   feederServo.setPeriodHertz(50);
   feederServo.attach(SERVO_PIN, 500, 2400);

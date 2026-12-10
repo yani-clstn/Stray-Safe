@@ -26,3 +26,6 @@ client/.env.example
 server/.env.example
 firmware/.pio/
 .env*
+server/drizzle/meta/_journal.json
+server/drizzle/meta/0000_snapshot.json
+server/drizzle/0000_slimy_norrin_radd.sql
