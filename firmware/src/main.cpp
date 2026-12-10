@@ -1,88 +1,176 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <NetworkClientSecure.h>
 #include <ArduinoJson.h>
-#include "power_sensors.h"
+#include <Wire.h>
+#include "HX711.h"
+#include <Adafruit_INA219.h>
+#include <ESP32Servo.h>
 
+// --- Wi-Fi & Backend Config ---
 const char* WIFI_SSID = "nics";
 const char* WIFI_PASS = "SEVENTEEN";
 
-const char* API_BASE = "https://stray-safe-telemetry.vercel.app";
-const char* STATION_ID = "station-02";
-const char* STATION_API_KEY = "straysafe_station_02_secret_key_2026";
+const char* API_BASE        = "https://stray-safe-telemetry.vercel.app";
+const char* STATION_ID      = "station-01";
+const char* STATION_API_KEY = "straysafe_station_01_secret_key_2026";
 
-// Optional: set explicit ESP32-S3 I2C pins if not using default Wire pins, or leave -1
-const int I2C_SDA_PIN = -1;
-const int I2C_SCL_PIN = -1;
+// --- ESP32 Dev Module Pin Map ---
+// Note: Verify physical SDA/SCL wiring on your INA219 module
+constexpr int INA219_SDA_PIN  = 21;
+constexpr int INA219_SCL_PIN  = 22;
+constexpr int VOLTAGE_25V_PIN = 34; // ADC1 input (keep <= 3.3V via divider)
+constexpr int SERVO_PIN       = 27; // MG996R signal (external 5V-6V power + common GND)
+constexpr int HX711_DT_PIN    = 25;
+constexpr int HX711_SCK_PIN   = 26;
+constexpr int WATER_SENSOR_PIN = 33; // Non-contact water level sensor S (<= 3.3V)
+constexpr int CAM_TRIGGER_PIN  = 32; // AI-Thinker ESP32-CAM U0T signal input
 
-const unsigned long TELEMETRY_INTERVAL_MS = 15000; // 15 seconds
-const unsigned long COMMAND_POLL_INTERVAL_MS = 4000; // 4 seconds
+// --- Calibration & Mechanism Constants (Tune to your hardware) ---
+constexpr float FOOD_MAX_GRAMS     = 800.0f; // Max capacity for foodLevel %
+constexpr float ADC_MAX_VOLTS      = 3.3f;
+constexpr float V25_DIVIDER_SCALE  = 5.0f;   // Multiply pin voltage by divider ratio to get source V
+constexpr float BATT_MIN_VOLTS     = 11.0f;
+constexpr float BATT_MAX_VOLTS     = 12.6f;
+constexpr int   SERVO_CLOSED_ANGLE = 0;
+constexpr int   SERVO_OPEN_ANGLE   = 90;
 
-unsigned long lastTelemetryMs = 0;
-unsigned long lastCommandPollMs = 0;
+// --- Intervals ---
+const unsigned long TELEMETRY_INTERVAL_MS    = 15000;
+const unsigned long COMMAND_POLL_INTERVAL_MS = 4000;
+const unsigned long WIFI_ATTEMPT_TIMEOUT_MS  = 15000;
+const unsigned long WIFI_RETRY_BACKOFF_MS    = 5000;
 
-// Replace these with real sensor reads once pins are confirmed
-int readFoodLevel() { return 85; }
-int readWaterLevel() { return 78; }
-float readSolarVoltage() { return readSolarVoltageV(); }
-float readBatteryPercentage() { return getBatteryPercentage(); }
-bool readMotionEvent() { return false; }
+unsigned long lastTelemetryMs    = 0;
+unsigned long lastCommandPollMs  = 0;
+unsigned long lastWiFiCheckMs    = 0;
+bool          wifiConnecting     = false;
+unsigned long wifiConnectStartMs = 0;
+
+HX711          scale;
+Adafruit_INA219 ina219;
+Servo          feederServo;
+bool           ina219Ready = false;
+
+float readFoodGrams() {
+  if (!scale.is_ready()) return 0.0f;
+  // Replace scale.read() with scale.get_units(3) once scale.set_scale(...) is calibrated
+  long raw = scale.read();
+  return (raw > 0) ? static_cast<float>(raw) : 0.0f;
+}
+
+int readFoodLevel() {
+  if (!scale.is_ready() || FOOD_MAX_GRAMS <= 0.0f) return 0;
+  float grams = scale.get_units(1);
+  if (grams <= 0.0f) return 0;
+  int pct = static_cast<int>((grams / FOOD_MAX_GRAMS) * 100.0f);
+  return constrain(pct, 0, 100);
+}
+
+int readWaterLevel() {
+  // Digital S pin on GPIO 33: HIGH = water detected at sensor level, LOW = not detected
+  // If using an analog water sensor on GPIO 33/35, swap for analogRead() and calibrate range
+  return (digitalRead(WATER_SENSOR_PIN) == HIGH) ? 100 : 0;
+}
+
+float readScaled25VVoltage() {
+  int raw = analogRead(VOLTAGE_25V_PIN);
+  float pinVolts = (static_cast<float>(raw) / 4095.0f) * ADC_MAX_VOLTS;
+  return pinVolts * V25_DIVIDER_SCALE;
+}
+
+float readSolarVoltage() {
+  // Using INA219 bus voltage or scaled 25V sensor depending on how solar vs. battery is wired
+  if (ina219Ready) {
+    float busV = ina219.getBusVoltage_V();
+    if (busV > 0.1f) return busV;
+  }
+  return readScaled25VVoltage();
+}
+
+float readBatteryPercentage() {
+  float volts = readScaled25VVoltage();
+  float pct = ((volts - BATT_MIN_VOLTS) / (BATT_MAX_VOLTS - BATT_MIN_VOLTS)) * 100.0f;
+  return constrain(pct, 0.0f, 100.0f);
+}
+
+bool readMotionEvent() {
+  return digitalRead(CAM_TRIGGER_PIN) == HIGH;
+}
 
 bool runDispenseFood(int grams) {
-  Serial.printf("[ACTUATOR] Dispensing food: %d g\n", grams);
-  // TODO: Drive your servo or auger motor for the configured duration/grams
+  Serial.printf("[ACTUATOR] Dispensing food via servo (~%d g requested)\n", grams);
+  feederServo.write(SERVO_OPEN_ANGLE);
   delay(800);
+  feederServo.write(SERVO_CLOSED_ANGLE);
   return true;
 }
 
 bool runDispenseWater(int mlOrAmount) {
-  Serial.printf("[ACTUATOR] Dispensing water: %d\n", mlOrAmount);
-  // TODO: Drive your water pump relay/MOSFET safely
-  delay(800);
-  return true;
+  Serial.printf("[ACTUATOR] Water dispense requested (%d), no pump/valve hardware installed.\n", mlOrAmount);
+  return false;
 }
 
-void ensureWiFiConnected() {
-  if (WiFi.status() == WL_CONNECTED) return;
-
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  Serial.printf("[WiFi] Connecting to %s", WIFI_SSID);
-
-  unsigned long startAttempt = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 20000) {
-    delay(500);
-    Serial.print(".");
+void stepWiFiStateMachine() {
+  wl_status_t st = WiFi.status();
+  if (st == WL_CONNECTED) {
+    if (wifiConnecting) {
+      wifiConnecting = false;
+      Serial.printf("\n[WiFi] Connected! IP: %s (RSSI: %d dBm)\n",
+                    WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    }
+    return;
   }
-  Serial.println();
 
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("[WiFi] Connected! IP: ");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("[WiFi] Connection timed out; will retry.");
+  unsigned long now = millis();
+
+  if (wifiConnecting) {
+    if (now - wifiConnectStartMs >= WIFI_ATTEMPT_TIMEOUT_MS) {
+      Serial.printf("\n[WiFi] Attempt timed out (status=%d). Disconnecting cleanly...\n", (int)st);
+      WiFi.disconnect(true, true);
+      delay(200);
+      wifiConnecting = false;
+      lastWiFiCheckMs = now;
+    }
+    return;
+  }
+
+  if (lastWiFiCheckMs == 0 || (now - lastWiFiCheckMs >= WIFI_RETRY_BACKOFF_MS)) {
+    lastWiFiCheckMs = now;
+    WiFi.disconnect(true, true);
+    delay(200);
+    Serial.printf("[WiFi] Starting connection to '%s'...\n", WIFI_SSID);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    wifiConnecting = true;
+    wifiConnectStartMs = now;
   }
 }
 
 void sendTelemetryReading() {
   if (WiFi.status() != WL_CONNECTED) return;
 
-  printPowerDiagnostics();
-
   JsonDocument doc;
   doc["stationId"] = STATION_ID;
   doc["foodLevel"] = readFoodLevel();
   doc["waterLevel"] = readWaterLevel();
-  doc["solarVoltage"] = serialized(String(readSolarVoltage(), 1));
+  doc["solarVoltage"] = serialized(String(readSolarVoltage(), 2));
   doc["batteryPercentage"] = serialized(String(readBatteryPercentage(), 1));
   doc["motionEvent"] = readMotionEvent();
 
   String payload;
   serializeJson(doc, payload);
 
+  NetworkClientSecure client;
+  client.setInsecure();
+
   HTTPClient http;
   String url = String(API_BASE) + "/api/readings";
-  http.begin(url);
+  if (!http.begin(client, url)) {
+    Serial.println("[TELEMETRY] http.begin() failed.");
+    return;
+  }
+
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Authorization", String("Bearer ") + STATION_API_KEY);
 
@@ -97,14 +185,18 @@ void ackCommand(const char* cmdId, const char* status) {
   if (WiFi.status() != WL_CONNECTED || cmdId == nullptr || strlen(cmdId) == 0) return;
 
   JsonDocument ackDoc;
-  ackDoc["status"] = status; // "executed" or "failed"
+  ackDoc["status"] = status;
 
   String ackPayload;
   serializeJson(ackDoc, ackPayload);
 
+  NetworkClientSecure client;
+  client.setInsecure();
+
   HTTPClient http;
   String url = String(API_BASE) + "/api/stations/" + STATION_ID + "/commands/" + cmdId + "/ack";
-  http.begin(url);
+  if (!http.begin(client, url)) return;
+
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Authorization", String("Bearer ") + STATION_API_KEY);
 
@@ -118,14 +210,20 @@ void ackCommand(const char* cmdId, const char* status) {
 void pollAndExecuteCommands() {
   if (WiFi.status() != WL_CONNECTED) return;
 
+  NetworkClientSecure client;
+  client.setInsecure();
+
   HTTPClient http;
   String url = String(API_BASE) + "/api/stations/" + STATION_ID + "/commands/pending";
-  http.begin(url);
+  if (!http.begin(client, url)) return;
+
   http.addHeader("Authorization", String("Bearer ") + STATION_API_KEY);
 
   int httpCode = http.GET();
   if (httpCode != 200) {
-    Serial.printf("[CMD] GET pending -> %d\n", httpCode);
+    if (httpCode != 204) {
+      Serial.printf("[CMD] GET pending -> %d\n", httpCode);
+    }
     http.end();
     return;
   }
@@ -140,7 +238,6 @@ void pollAndExecuteCommands() {
     return;
   }
 
-  // Handles either a top-level array [...] or an object { "commands": [...] }
   JsonArray commands;
   if (doc.is<JsonArray>()) {
     commands = doc.as<JsonArray>();
@@ -152,7 +249,7 @@ void pollAndExecuteCommands() {
 
   for (JsonObject cmd : commands) {
     const char* cmdId = cmd["id"] | cmd["commandId"] | "";
-    const char* type = cmd["type"] | cmd["action"] | "";
+    const char* type  = cmd["type"] | cmd["action"] | "";
     int amount = cmd["grams"] | cmd["amount"] | cmd["quantity"] | 50;
 
     bool ok = false;
@@ -171,30 +268,49 @@ void pollAndExecuteCommands() {
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("\n[STRAY SAFE] Booting station-02 firmware...");
+  Serial.println("\n[STRAY SAFE] Booting station-01 direct ESP32 firmware...");
 
-  initPowerSensors(I2C_SDA_PIN, I2C_SCL_PIN);
+  pinMode(VOLTAGE_25V_PIN, INPUT);
+  pinMode(WATER_SENSOR_PIN, INPUT);
+  pinMode(CAM_TRIGGER_PIN, INPUT);
 
-  ensureWiFiConnected();
-  sendTelemetryReading();
-  pollAndExecuteCommands();
-  lastTelemetryMs = millis();
-  lastCommandPollMs = millis();
+  Wire.begin(INA219_SDA_PIN, INA219_SCL_PIN);
+  ina219Ready = ina219.begin();
+  if (!ina219Ready) {
+    Serial.println("[WARN] INA219 not detected. Check SDA/SCL/VCC/GND.");
+  }
+
+  scale.begin(HX711_DT_PIN, HX711_SCK_PIN);
+  // scale.set_scale(YOUR_CALIBRATION_FACTOR);
+  // scale.tare();
+
+  feederServo.setPeriodHertz(50);
+  feederServo.attach(SERVO_PIN, 500, 2400);
+  feederServo.write(SERVO_CLOSED_ANGLE);
+
+  WiFi.mode(WIFI_STA);
+  stepWiFiStateMachine();
 }
 
 void loop() {
-  ensureWiFiConnected();
+  stepWiFiStateMachine();
+
+  if (readMotionEvent()) {
+    Serial.println("[CAM] Trigger signal HIGH on GPIO 32.");
+  }
 
   unsigned long now = millis();
-  if (now - lastTelemetryMs >= TELEMETRY_INTERVAL_MS) {
-    lastTelemetryMs = now;
-    sendTelemetryReading();
+  if (WiFi.status() == WL_CONNECTED) {
+    if (lastTelemetryMs == 0 || (now - lastTelemetryMs >= TELEMETRY_INTERVAL_MS)) {
+      lastTelemetryMs = now;
+      sendTelemetryReading();
+    }
+
+    if (lastCommandPollMs == 0 || (now - lastCommandPollMs >= COMMAND_POLL_INTERVAL_MS)) {
+      lastCommandPollMs = now;
+      pollAndExecuteCommands();
+    }
   }
 
-  if (now - lastCommandPollMs >= COMMAND_POLL_INTERVAL_MS) {
-    lastCommandPollMs = now;
-    pollAndExecuteCommands();
-  }
-
-  delay(50);
+  delay(25);
 }

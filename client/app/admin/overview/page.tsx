@@ -420,7 +420,7 @@ export default function AdminOverviewPage() {
 
       {/* Row 4: Admin Live Camera Feed */}
       <AdminCameraFeed
-        stationId={station?.id ?? "station-02"}
+        stationId={station?.id ?? "station-01"}
         refreshIntervalMs={2000}
       />
     </div>
