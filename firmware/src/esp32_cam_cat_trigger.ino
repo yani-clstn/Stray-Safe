@@ -20,9 +20,8 @@ constexpr unsigned long CAPTURE_INTERVAL_MS     = 5000;
 constexpr unsigned long CAT_DISPENSE_COOLDOWN_MS = 30000;
 constexpr int           DISPENSE_GRAMS          = 50;
 
-// --- Optional Hardware Pulse Pin to Main ESP32 (<= 3.3V, shared GND) ---
-// Set to -1 if using backend command API instead of a direct GPIO pulse.
-constexpr int MAIN_ESP32_PULSE_PIN = -1;
+// --- Hardware pulse to the feeder ESP32 (GPIO13; do not use microSD) ---
+constexpr int MAIN_ESP32_PULSE_PIN = 13;
 
 // --- AI-Thinker ESP32-CAM Pin Map ---
 #define PWDN_GPIO_NUM     32
@@ -215,6 +214,8 @@ void triggerDispenseOnce() {
 void setup() {
   Serial.begin(115200);
   delay(500);
+  Serial.printf("[CAM] PSRAM detected: %s\n", psramFound() ? "YES" : "NO");
+  Serial.printf("[CAM] PSRAM size: %u bytes\n", static_cast<unsigned int>(ESP.getPsramSize()));
 
   if (MAIN_ESP32_PULSE_PIN >= 0) {
     pinMode(MAIN_ESP32_PULSE_PIN, OUTPUT);

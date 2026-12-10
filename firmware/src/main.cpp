@@ -95,6 +95,32 @@ bool readMotionEvent() {
   return digitalRead(CAM_TRIGGER_PIN) == HIGH;
 }
 
+void printSensorDiagnostics() {
+  const WeightReading foodReading = foodScale.readNonBlocking(1);
+  const int waterPinState = digitalRead(WATER_SENSOR_PIN);
+  const int batteryAdc = analogRead(VOLTAGE_25V_PIN);
+  const float batteryVoltage =
+      (static_cast<float>(batteryAdc) / 4095.0f) * ADC_MAX_VOLTS * V25_DIVIDER_SCALE;
+  const float batteryPct = constrain(
+      ((batteryVoltage - BATT_MIN_VOLTS) / (BATT_MAX_VOLTS - BATT_MIN_VOLTS)) * 100.0f,
+      0.0f,
+      100.0f);
+
+  Serial.printf(
+      "[SENSORS] INA219=%s solar=%.2fV | HX711 ready=%s raw=%ld weight=%.1fg | "
+      "Water GPIO33=%d level=%d%% | Battery GPIO34 ADC=%d voltage=%.2fV level=%.1f%%\n",
+      ina219Ready ? "OK" : "NOT FOUND",
+      readSolarVoltage(),
+      foodReading.ready ? "YES" : "NO",
+      foodReading.rawAverage,
+      foodReading.weightGrams,
+      waterPinState,
+      waterPinState == HIGH ? 100 : 0,
+      batteryAdc,
+      batteryVoltage,
+      batteryPct);
+}
+
 bool runDispenseFood(int grams) {
   int safeGrams = (grams > 0) ? grams : 50;
   Serial.printf("[ACTUATOR] Dispensing food via servo (~%d g requested)\n", safeGrams);
@@ -162,6 +188,8 @@ void stepWiFiStateMachine() {
 
 void sendTelemetryReading() {
   if (WiFi.status() != WL_CONNECTED) return;
+
+  printSensorDiagnostics();
 
   JsonDocument doc;
   doc["stationId"]         = STATION_ID;
