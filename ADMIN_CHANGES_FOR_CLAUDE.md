@@ -327,7 +327,7 @@ INSERT INTO stations (id, name, location, api_key_hash)
 VALUES (
   'station-01',
   'CvSU - Imus',
-  'Campus Gate 2',
+  'Beside CTMO',
   '<sha256-of-station-api-key>'
 );
 ```

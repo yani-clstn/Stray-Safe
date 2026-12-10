@@ -584,7 +584,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <PublicCameraPreview stationId="station-02" />
+        <PublicCameraPreview stationId="station-01" />
       </section>
     </div>
   );

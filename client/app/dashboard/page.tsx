@@ -523,7 +523,7 @@ export default function PublicDashboardOverviewPage() {
       </motion.div>
 
       {/* Row 4: Public Station Camera Preview */}
-      <PublicCameraPreview stationId="station-02" />
+      <PublicCameraPreview stationId="station-01" />
     </div>
   );
 }

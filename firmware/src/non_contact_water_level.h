@@ -1,84 +1,66 @@
-// non_contact_water_level.h
+// firmware/src/non_contact_water_level.h
 #pragma once
 #include <Arduino.h>
 
-struct NonContactWaterReading {
-  int digitalState;     // HIGH or LOW from pin
-  bool waterDetected;   // true = water present at sensor height
-  bool lowWater;        // true = water NOT detected (needs refill/alert)
-  int levelPercent;     // 100 when detected, 0 when not detected (optional UI helper)
-  const char* status;   // "OK" or "LOW"
+
+enum class WaterSensorMode {
+  DIGITAL_THRESHOLD, // e.g., XKC-style non-contact liquid sensor
+  ANALOG_RANGE       // e.g., analog voltage output on an ADC1 pin (GPIO 32-39)
 };
 
 class NonContactWaterSensor {
 public:
-  // pin: digital output pin connected to sensor OUT/DOUT
-  // activeHigh: set true if pin reads HIGH when water is present;
-  //             set false if pin reads LOW when water is present
-  // debounceCount: consecutive identical reads required to confirm a state change
-  // debounceDelayMs: short delay between debounce samples
-  NonContactWaterSensor(
-      uint8_t pin,
-      bool activeHigh = true,
-      uint8_t debounceCount = 3,
-      uint16_t debounceDelayMs = 15)
+  NonContactWaterSensor(int pin, WaterSensorMode mode = WaterSensorMode::DIGITAL_THRESHOLD)
       : pin_(pin),
-        activeHigh_(activeHigh),
-        debounceCount_(debounceCount > 0 ? debounceCount : 1),
-        debounceDelayMs_(debounceDelayMs),
-        lastConfirmedDetected_(false),
-        initialized_(false) {}
+        mode_(mode),
+        activeHigh_(true),
+        levelWhenDetectedPct_(100),
+        levelWhenEmptyPct_(0),
+        rawEmpty_(0),
+        rawFull_(4095) {}
 
-  void begin(bool usePullup = false) {
-    // Use INPUT_PULLUP only if your module is open-drain and needs a pull-up;
-    // standard push-pull 3.3V digital modules typically use INPUT.
-    pinMode(pin_, usePullup ? INPUT_PULLUP : INPUT);
+  void begin() {
+    if (pin_ < 0) return;
+    if (mode_ == WaterSensorMode::DIGITAL_THRESHOLD) {
+      pinMode(pin_, INPUT);
+    } else {
+      analogSetPinAttenuation(pin_, ADC_11db);
+    }
   }
 
-  NonContactWaterReading read() {
-    bool rawDetected = isDetectedLevel(digitalRead(pin_));
+  // For digital non-contact sensors mounted at a specific height on the 0.8L bottle
+  void configureDigital(bool activeHigh = true, int detectedPct = 100, int emptyPct = 0) {
+    activeHigh_ = activeHigh;
+    levelWhenDetectedPct_ = constrain(detectedPct, 0, 100);
+    levelWhenEmptyPct_ = constrain(emptyPct, 0, 100);
+  }
 
-    // Confirm state across consecutive samples to ignore sloshing/noise
-    uint8_t matchingSamples = 0;
-    for (uint8_t i = 0; i < debounceCount_; ++i) {
-      bool sampleDetected = isDetectedLevel(digitalRead(pin_));
-      if (sampleDetected == rawDetected) {
-        ++matchingSamples;
-      } else {
-        rawDetected = sampleDetected;
-        matchingSamples = 1;
-      }
-      if (i + 1 < debounceCount_ && debounceDelayMs_ > 0) {
-        delay(debounceDelayMs_);
-      }
+  // For analog non-contact sensors: record raw ADC at empty vs. full tank
+  void configureAnalogRange(int rawEmpty, int rawFull) {
+    rawEmpty_ = rawEmpty;
+    rawFull_ = rawFull;
+  }
+
+  int readPercent() {
+    if (pin_ < 0) return 0;
+
+    if (mode_ == WaterSensorMode::DIGITAL_THRESHOLD) {
+      bool detected = (digitalRead(pin_) == (activeHigh_ ? HIGH : LOW));
+      return detected ? levelWhenDetectedPct_ : levelWhenEmptyPct_;
     }
 
-    if (!initialized_ || matchingSamples >= debounceCount_) {
-      lastConfirmedDetected_ = rawDetected;
-      initialized_ = true;
-    }
-
-    int currentPinState = digitalRead(pin_);
-    bool isLow = !lastConfirmedDetected_;
-
-    return NonContactWaterReading{
-        currentPinState,
-        lastConfirmedDetected_,
-        isLow,
-        lastConfirmedDetected_ ? 100 : 0,
-        isLow ? "LOW" : "OK"
-    };
+    int raw = analogRead(pin_);
+    if (rawFull_ == rawEmpty_) return 0;
+    long mapped = map(raw, rawEmpty_, rawFull_, 0, 100);
+    return static_cast<int>(constrain(mapped, 0L, 100L));
   }
 
 private:
-  uint8_t pin_;
+  int pin_;
+  WaterSensorMode mode_;
   bool activeHigh_;
-  uint8_t debounceCount_;
-  uint16_t debounceDelayMs_;
-  bool lastConfirmedDetected_;
-  bool initialized_;
-
-  bool isDetectedLevel(int pinVal) const {
-    return activeHigh_ ? (pinVal == HIGH) : (pinVal == LOW);
-  }
+  int levelWhenDetectedPct_;
+  int levelWhenEmptyPct_;
+  int rawEmpty_;
+  int rawFull_;
 };

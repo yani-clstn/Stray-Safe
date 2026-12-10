@@ -8,7 +8,7 @@ interface PublicCameraPreviewProps {
 }
 
 export function PublicCameraPreview({
-  stationId = "station-02",
+  stationId = "station-01",
   refreshIntervalMs = 12000,
 }: PublicCameraPreviewProps) {
   const [frameUrl, setFrameUrl] = useState<string>("");

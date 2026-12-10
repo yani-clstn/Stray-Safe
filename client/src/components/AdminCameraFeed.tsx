@@ -8,7 +8,7 @@ interface AdminCameraFeedProps {
 }
 
 export function AdminCameraFeed({
-  stationId = "station-02",
+  stationId = "station-01",
   refreshIntervalMs = 2000,
 }: AdminCameraFeedProps) {
   const [frameUrl, setFrameUrl] = useState<string>("");
