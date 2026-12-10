@@ -102,7 +102,7 @@ export type Command = {
 
 export const api = {
   stations: {
-    list: () => request<Station[]>("/api/stations"),
+    list: () => request<Station[]>("/api/stations", { cache: "no-store" }),
     get: (id: string) => request<Station>(`/api/stations/${id}`),
   },
   readings: {

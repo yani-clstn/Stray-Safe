@@ -3,12 +3,23 @@ import type { NextConfig } from "next";
 const proxyOrigin = (process.env.API_PROXY_ORIGIN ?? "http://localhost:3000")
   .trim()
   .replace(/\/+$/, "");
-const publicApiOrigin = process.env.NEXT_PUBLIC_API_URL ?? "";
+const publicApiBase =
+  process.env.NEXT_PUBLIC_API_URL?.trim() ||
+  process.env.NEXT_PUBLIC_API_BASE?.trim() ||
+  "";
+const publicApiOrigin = /^https?:\/\//i.test(publicApiBase)
+  ? new URL(publicApiBase).origin
+  : "";
 const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
 const connectSources = Array.from(
   new Set(
-    ["'self'", proxyOrigin, publicApiOrigin, "https://api.openweathermap.org"].filter(Boolean),
+    [
+      "'self'",
+      ...(process.env.NODE_ENV === "development" ? [proxyOrigin] : []),
+      publicApiOrigin,
+      "https://api.openweathermap.org",
+    ].filter(Boolean),
   ),
 ).join(" ");
 

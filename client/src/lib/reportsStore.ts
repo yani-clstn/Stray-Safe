@@ -1,3 +1,5 @@
+import { getApiBase } from "./apiBase";
+
 export type Severity = "critical" | "warning" | "info";
 export type AlertState = "open" | "acknowledged" | "resolved";
 
@@ -51,7 +53,7 @@ export interface BackendStudentReport {
 export const REPORTS_STORAGE_KEY = "straysafe_reports_v1";
 export const REPORTS_UPDATED_EVENT = "straysafe:reports-updated";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+const API_BASE = getApiBase("");
 
 function apiUrl(path: string): string {
   return API_BASE ? `${API_BASE}${path}` : path;

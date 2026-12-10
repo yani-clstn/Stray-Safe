@@ -105,6 +105,22 @@ bool runDispenseWater(int mlOrAmount) {
   return false;
 }
 
+bool beginApiRequest(
+    HTTPClient& http,
+    const String& url,
+    NetworkClientSecure& secureClient,
+    WiFiClient& localClient) {
+  if (url.startsWith("https://")) {
+    secureClient.setInsecure();
+    return http.begin(secureClient, url);
+  }
+  if (url.startsWith("http://")) {
+    return http.begin(localClient, url);
+  }
+  Serial.println("[API] API_BASE must use http:// or https://.");
+  return false;
+}
+
 void stepWiFiStateMachine() {
   wl_status_t st = WiFi.status();
   if (st == WL_CONNECTED) {
@@ -154,12 +170,11 @@ void sendTelemetryReading() {
   String payload;
   serializeJson(doc, payload);
 
-  NetworkClientSecure client;
-  client.setInsecure();
-
+  NetworkClientSecure secureClient;
+  WiFiClient localClient;
   HTTPClient http;
   String url = String(API_BASE) + "/api/readings";
-  if (!http.begin(client, url)) {
+  if (!beginApiRequest(http, url, secureClient, localClient)) {
     Serial.println("[TELEMETRY] http.begin() failed.");
     return;
   }
@@ -186,12 +201,11 @@ void ackCommand(const char* cmdId, const char* status, int gramsDispensed = -1) 
   String ackPayload;
   serializeJson(ackDoc, ackPayload);
 
-  NetworkClientSecure client;
-  client.setInsecure();
-
+  NetworkClientSecure secureClient;
+  WiFiClient localClient;
   HTTPClient http;
   String url = String(API_BASE) + "/api/stations/" + STATION_ID + "/commands/" + cmdId + "/ack";
-  if (!http.begin(client, url)) return;
+  if (!beginApiRequest(http, url, secureClient, localClient)) return;
 
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Authorization", String("Bearer ") + STATION_API_KEY);
@@ -206,12 +220,11 @@ void ackCommand(const char* cmdId, const char* status, int gramsDispensed = -1) 
 void pollAndExecuteCommands() {
   if (WiFi.status() != WL_CONNECTED) return;
 
-  NetworkClientSecure client;
-  client.setInsecure();
-
+  NetworkClientSecure secureClient;
+  WiFiClient localClient;
   HTTPClient http;
   String url = String(API_BASE) + "/api/stations/" + STATION_ID + "/commands/pending";
-  if (!http.begin(client, url)) return;
+  if (!beginApiRequest(http, url, secureClient, localClient)) return;
 
   http.addHeader("Authorization", String("Bearer ") + STATION_API_KEY);
 

@@ -43,8 +43,20 @@ app.use((0, helmet_1.default)({
     crossOriginResourcePolicy: { policy: "cross-origin" },
     contentSecurityPolicy: false, // Configured on Next.js frontend / edge; JSON API doesn't serve HTML
 }));
-const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:3001";
-app.use((0, cors_1.default)({ origin: [clientOrigin, "http://localhost:3001"], credentials: true }));
+const configuredClientOrigins = (process.env.CLIENT_ORIGIN ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+    .map((origin) => new URL(origin).origin);
+const allowedClientOrigins = new Set([
+    "http://localhost:3001",
+    "https://stray-safe-telemetry.vercel.app",
+    ...configuredClientOrigins,
+]);
+app.use((0, cors_1.default)({
+    origin: (origin, callback) => callback(null, !origin || allowedClientOrigins.has(origin)),
+    credentials: true,
+}));
 app.use(express_1.default.json({ limit: "100kb" }));
 const authLimiter = (0, express_rate_limit_1.rateLimit)({
     windowMs: 15 * 60 * 1000, // 15 minutes
@@ -59,6 +71,10 @@ const apiLimiter = (0, express_rate_limit_1.rateLimit)({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { error: "Too many requests. Please slow down and try again shortly." },
+});
+app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
 });
 app.use("/api", apiLimiter);
 const stationIdSchema = zod_1.z.string().regex(/^[a-zA-Z0-9_-]+$/);
