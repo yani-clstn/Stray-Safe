@@ -332,3 +332,67 @@ body {
 .font-great-vibes {
   font-family: var(--font-script), cursive;
 }
+
+.admin-content {
+  color: var(--time-text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.admin-content h1 {
+  color: var(--time-secondary) !important;
+  font-family: var(--font-syne), 'Inter', system-ui, sans-serif;
+  font-size: clamp(1.75rem, 2.3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.admin-content :is(h2, h3, h4, h5, h6) {
+  font-family: var(--font-syne), 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.admin-content :is(div, section, article, form)[class*="rounded-3xl"][class*="border"],
+.admin-content :is(div, section, article, form)[class*="rounded-2xl"][class*="border"][class*="bg-white"] {
+  background-color: var(--time-card) !important;
+  border-color: var(--time-border) !important;
+  box-shadow: 0 8px 24px rgba(36, 48, 36, 0.08);
+  backdrop-filter: blur(14px);
+  transition: background-color 700ms ease, border-color 700ms ease, color 700ms ease;
+}
+
+.admin-content :is(div, section, article, form)[class*="rounded-3xl"][class*="border"]:hover,
+.admin-content :is(div, section, article, form)[class*="rounded-2xl"][class*="border"][class*="bg-white"]:hover {
+  border-color: var(--time-accent) !important;
+}
+
+.admin-content [class*="text-[#243024]"]:not(input):not(textarea):not(select):not(button),
+.admin-content [class*="text-[#2b1808]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-text) !important;
+}
+
+.admin-content [class*="text-[#4F5E4F]"]:not(input):not(textarea):not(select):not(button),
+.admin-content [class*="text-[#3a2618]"]:not(input):not(textarea):not(select):not(button),
+.admin-content [class*="text-[#3B473B]"]:not(input):not(textarea):not(select):not(button),
+.admin-content [class*="text-[#6b4f3a]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-muted) !important;
+}
+
+.admin-content [class*="text-[#756BAA]"]:not(input):not(textarea):not(select):not(button),
+.admin-content [class*="text-[#8c4a1c]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-accent) !important;
+}
+
+.admin-content [class*="text-[#608460]"]:not(input):not(textarea):not(select):not(button) {
+  color: var(--time-secondary) !important;
+}
+
+.admin-content :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-color: var(--time-border);
+  color: #243024;
+}
+
+.admin-content :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
+  border-color: var(--time-accent);
+}

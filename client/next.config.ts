@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
-const proxyOrigin = process.env.API_PROXY_ORIGIN ?? "http://localhost:3000";
+const proxyOrigin = (process.env.API_PROXY_ORIGIN ?? "http://localhost:3000")
+  .trim()
+  .replace(/\/+$/, "");
 const publicApiOrigin = process.env.NEXT_PUBLIC_API_URL ?? "";
 const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
@@ -15,7 +16,7 @@ import {
 import { getOperatingHoursError } from "../../src/lib/operatingHours";
 import { SubmissionSuccess } from "../../src/components/SubmissionSuccess";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],

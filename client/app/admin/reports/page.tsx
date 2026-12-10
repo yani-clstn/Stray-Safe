@@ -1,5 +1,6 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
@@ -12,7 +13,7 @@ import {
   Search,
 } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -355,7 +356,7 @@ export default function AdminReportsPage() {
       {/* Header + Export CSV */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#243024]">
+          <h1 className="text-2xl sm:text-2xl font-regular tracking-tight text-[#243024]">
             Reports &amp; Alerts
           </h1>
           <p className="text-xs sm:text-sm text-[#4F5E4F] mt-1">

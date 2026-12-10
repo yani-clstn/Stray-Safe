@@ -1,12 +1,13 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useEffect, useState } from "react";
 import { Great_Vibes } from "next/font/google";
 import { Clock, CheckCircle2, Loader2 } from "lucide-react";
 
 const scriptFont = Great_Vibes({ subsets: ["latin"], weight: "400" });
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 const STATION_ID = "station-01";
 
 type PortionOption = 50 | 100 | 150;
@@ -215,13 +216,8 @@ export default function AdminTelemetryControlsPage() {
       {/* Greeting Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-syne text-3xl md:text-4xl font-bold text-[#608460] tracking-tight">
-            Hi there,{" "}
-            <span
-              className={`${scriptFont.className} text-4xl md:text-5xl font-normal text-[#756BAA]`}
-            >
-              {adminFirstName}!
-            </span>
+          <h1 className="text-2xl sm:text-2xl font-regular tracking-tight text-[#243024]">
+            Telemetry Controls
           </h1>
           <p className="mt-1 text-sm text-[#4F5E4F]">
             Manage manual station overrides, sensor health, and restock thresholds.

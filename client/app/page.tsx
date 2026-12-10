@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
@@ -11,7 +11,7 @@ import {
   Sunset,
   Moon,
   Sparkles,
-  PawPrint,
+  Camera,
 } from "lucide-react";
 import { getCampusHour, useTimeTheme } from "@/components/TimeThemeProvider";
 import { PublicCameraPreview } from "@/components/PublicCameraPreview";
@@ -122,34 +122,139 @@ const STARS = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+function StandbyFeed({
+  stationId,
+  isDark,
+  onReady,
+}: {
+  stationId: string;
+  isDark: boolean;
+  onReady: (ready: boolean) => void;
+}) {
+  const checkStream = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/stations/${encodeURIComponent(stationId)}/camera/preview?t=${Date.now()}`,
+        { cache: "no-store" },
+      );
+      onReady(res.ok);
+    } catch {
+      onReady(false);
+    }
+  }, [stationId, onReady]);
+
+  useEffect(() => {
+    checkStream();
+    const id = window.setInterval(checkStream, 12000);
+    return () => window.clearInterval(id);
+  }, [checkStream]);
+
+  return (
+    <div
+      className={`relative flex h-56 sm:h-64 w-full flex-col items-center justify-center overflow-hidden rounded-2xl border backdrop-blur-md transition-colors ${
+        isDark
+          ? "bg-white/10 border-white/15 text-[#FFFFEA]"
+          : "bg-white/75 border-[#756BAA]/20 text-[#243024]"
+      }`}
+    >
+      {/* Ambient Lavender & Sage Glows */}
+      <motion.div
+        aria-hidden="true"
+        animate={{ scale: [1, 1.22, 1], opacity: [0.3, 0.55, 0.3] }}
+        transition={{ duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
+        className="pointer-events-none absolute -top-8 -left-8 h-28 w-28 rounded-full bg-[#C0AAEA]/40 blur-2xl"
+      />
+      <motion.div
+        aria-hidden="true"
+        animate={{ scale: [1.15, 0.95, 1.15], opacity: [0.25, 0.5, 0.25] }}
+        transition={{ duration: 4.4, repeat: Infinity, ease: "easeInOut" }}
+        className="pointer-events-none absolute -bottom-8 -right-8 h-28 w-28 rounded-full bg-[#C2D198]/45 blur-2xl"
+      />
+
+      {/* Sweeping Viewfinder Scanline */}
+      <motion.div
+        aria-hidden="true"
+        animate={{ y: ["-100%", "340%"] }}
+        transition={{ duration: 3.2, repeat: Infinity, ease: "linear" }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-transparent via-[#756BAA]/15 to-transparent"
+      />
+
+      {/* Viewfinder Corner Brackets */}
+      <span className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 border-t-2 border-l-2 border-[#756BAA]/55 rounded-tl-xs" />
+      <span className="pointer-events-none absolute top-2.5 right-2.5 h-3.5 w-3.5 border-t-2 border-r-2 border-[#756BAA]/55 rounded-tr-xs" />
+      <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-3.5 w-3.5 border-b-2 border-l-2 border-[#608460]/55 rounded-bl-xs" />
+      <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-3.5 w-3.5 border-b-2 border-r-2 border-[#608460]/55 rounded-br-xs" />
+
+      {/* Pulsing Lens Ring & Camera Icon */}
+      <div className="relative flex items-center justify-center">
+        <motion.span
+          aria-hidden="true"
+          animate={{ scale: [1, 1.5, 1], opacity: [0.55, 0, 0.55] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }}
+          className="pointer-events-none absolute h-11 w-11 rounded-full border border-[#756BAA]/50"
+        />
+        <motion.div
+          animate={{ y: [0, -3, 0] }}
+          transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+          className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#756BAA]/15 text-[#756BAA]"
+        >
+          <Camera className="h-5 w-5" />
+        </motion.div>
+      </div>
+
+      <p className="mt-2.5 text-xs font-bold">ESP32 AI Thinker Standby</p>
+      <p
+        className={`mt-0.5 text-[11px] ${
+          isDark ? "text-[#FFFFEA]/75" : "text-[#243024]/70"
+        }`}
+      >
+        Waiting for {stationId} camera feed…
+      </p>
+
+      {/* Animated Signal Dots */}
+      <div className="mt-2.5 inline-flex items-center gap-1">
+        {[0, 1, 2].map((dot) => (
+          <motion.span
+            key={dot}
+            animate={{ opacity: [0.25, 1, 0.25], y: [0, -2, 0] }}
+            transition={{
+              duration: 1.1,
+              repeat: Infinity,
+              delay: dot * 0.2,
+              ease: "easeInOut",
+            }}
+            className="h-1.5 w-1.5 rounded-full bg-[#756BAA]"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   const { stage: skyStage } = useTimeTheme();
+  const [hasFrame, setHasFrame] = useState(false);
 
   const [dogHappyCount, setDogHappyCount] = useState(0);
   const [catTwitchCount, setCatTwitchCount] = useState(0);
 
-  // Automatically update the clock every second
   useEffect(() => {
     const updateTime = () => {
       setCurrentTime(new Date());
     };
 
     updateTime();
-
     const interval = setInterval(updateTime, 1000);
-
     return () => clearInterval(interval);
   }, []);
 
-  // Calculate actual time progress throughout the day
   const timeline = currentTime
     ? ((getCampusHour(currentTime) * 60 + currentTime.getMinutes()) / 1440) * 100
     : 16;
 
   const stage = STAGES.find((preset) => preset.id === skyStage) ?? STAGES[0];
 
-  // Display actual local time
   const actualTime = currentTime
     ? currentTime.toLocaleTimeString("en-PH", {
         timeZone: "Asia/Manila",
@@ -173,7 +278,7 @@ export default function HomePage() {
     <div
       className={`${greatVibes.variable} ${syne.variable} min-h-screen overflow-x-clip`}
     >
-      <section className="relative min-h-[600px] sm:min-h-[650px] flex flex-col justify-between overflow-hidden border-b border-[#756BAA]/20">
+      <section className="relative min-h-[600px] sm:min-h-[650px] flex flex-col justify-between overflow-hidden">
         {/* 1. Dynamic Sky Gradient Backdrop */}
         <motion.div
           aria-hidden="true"
@@ -394,25 +499,24 @@ export default function HomePage() {
             </motion.div>
           </div>
 
-          {/* Interactive Pet Hint Chip on Desktop */}
-          <div className="lg:col-span-5 flex lg:justify-end">
-            <div
-              className={`rounded-2xl px-4 py-3 text-xs backdrop-blur-md border max-w-xs space-y-1 transition-colors ${
-                isDark
-                  ? "bg-white/10 text-[#FFFFEA]/90 border-white/15"
-                  : "bg-white/75 text-[#243024]/85 border-[#756BAA]/20"
-              }`}
-            >
-              <p className="font-bold flex items-center gap-1.5">
-                <PawPrint className="h-3.5 w-3.5 text-[#756BAA]" />
-                <span>Interactive Campus Friends</span>
-              </p>
-              <p className="text-[11px] leading-relaxed opacity-85">
-                Tap the time icons or slider above, or click the trotting dog and
-                curious cat on the meadow below.
-              </p>
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.2, ease: EASE }}
+            className="lg:col-span-5 flex lg:justify-end"
+          >
+            <div className="w-full max-w-sm">
+              {hasFrame ? (
+                <PublicCameraPreview stationId="station-01" />
+              ) : (
+                <StandbyFeed
+                  stationId="station-01"
+                  isDark={isDark}
+                  onReady={setHasFrame}
+                />
+              )}
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* 6. Layered Hills + Animated Stray Dog & Stray Cat */}
@@ -553,38 +657,6 @@ export default function HomePage() {
             </svg>
           </motion.button>
         </div>
-      </section>
-
-      {/* 7. Public Station Camera Preview Section */}
-      <section
-        className={`mx-auto w-full max-w-6xl px-6 sm:px-10 py-10 transition-colors duration-500 ${
-          isDark ? "bg-[#191629] text-[#FFFFEA]" : "bg-[#FFFFEA] text-[#243024]"
-        }`}
-      >
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p
-              className={`text-xs font-bold uppercase tracking-wider ${
-                isDark ? "text-[#C0AAEA]" : "text-[#756BAA]"
-              }`}
-            >
-              Station Monitoring
-            </p>
-            <h2 className="font-[family-name:var(--font-syne)] text-2xl sm:text-3xl font-extrabold">
-              Public Camera Snapshot
-            </h2>
-          </div>
-          <Link
-            href="/admin/overview"
-            className={`text-xs sm:text-sm font-bold underline underline-offset-4 ${
-              isDark ? "text-[#C2D198] hover:text-[#FFFFEA]" : "text-[#608460] hover:text-[#243024]"
-            }`}
-          >
-            Open Admin Live Feed →
-          </Link>
-        </div>
-
-        <PublicCameraPreview stationId="station-01" />
       </section>
     </div>
   );

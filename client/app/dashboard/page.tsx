@@ -1,5 +1,6 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
@@ -11,8 +12,7 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { PublicCameraPreview } from "@/components/PublicCameraPreview";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 const POLL_INTERVAL_MS = 15_000;
 
 const staggerVariants = {
@@ -132,7 +132,14 @@ export default function PublicDashboardOverviewPage() {
           cache: "no-store",
         });
         if (!stationsRes.ok) {
-          throw new Error(`Stations lookup failed: ${stationsRes.status}`);
+          if (!isCancelled?.()) {
+            setLatest(null);
+            setAlerts([]);
+            setTrend([]);
+            setDailyConsumption([]);
+            setFetchFailed(true);
+          }
+          return;
         }
 
         const stations: StationInfo[] = await stationsRes.json();
@@ -186,7 +193,7 @@ export default function PublicDashboardOverviewPage() {
 
       setFetchFailed(!latestRes.ok && latestRes.status !== 404);
     } catch (err) {
-      console.error("Failed to load public station data:", err);
+      console.warn("Failed to load public station data:", err);
       if (!isCancelled?.()) {
         setFetchFailed(true);
       }

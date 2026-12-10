@@ -1,10 +1,10 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Great_Vibes, Syne } from "next/font/google";
 import { Box, Calendar, Heart, Search } from "lucide-react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -262,7 +262,7 @@ export default function DashboardPledgesPage() {
                         <Heart className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
-                        <h2 className="text-sm font-extrabold text-[#243024] truncate">
+                        <h2 className="text-sm font-medium text-[#243024] truncate">
                           {pledge.contributorName}
                         </h2>
                         <p className="text-xs font-semibold text-[#4F5E4F] truncate">

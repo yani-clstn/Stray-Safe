@@ -1,5 +1,6 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,8 +21,9 @@ import {
   hasUnlockedAdminGate,
   setAdminGateUnlocked,
 } from "@/lib/adminGate";
+import { TimeThemeProvider } from "@/components/TimeThemeProvider";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 const STORAGE_KEY = "straysafe_admin_prefs";
 
 const NAV_ITEMS = [
@@ -127,7 +129,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   if (isStandaloneAdminPage) {
-    return <>{children}</>;
+    return <TimeThemeProvider>{children}</TimeThemeProvider>;
   }
 
   if (checkingAuth) {
@@ -138,8 +140,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  return (
-    <div className="min-h-screen flex bg-stray-canvas text-[#243024]">
+  const adminLayout = (
+    <div className="min-h-screen flex text-[#243024]">
       {mobileOpen && (
         <button
           type="button"
@@ -251,7 +253,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
       </aside>
 
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+      <main className="admin-content flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
         <button
           type="button"
           aria-controls="admin-sidebar"
@@ -266,4 +268,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </main>
     </div>
   );
+
+  return <TimeThemeProvider>{adminLayout}</TimeThemeProvider>;
 }
