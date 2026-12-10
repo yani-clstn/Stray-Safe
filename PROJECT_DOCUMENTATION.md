@@ -236,7 +236,7 @@ Admin security is managed through signed, encrypted session cookies and strict d
 
 ### 6.3 Input Validation & CORS
 - All API inputs are strictly validated against **Zod** schemas (`commandSchema`, `readingSchema`, `stationIdSchema`, etc.).
-- Cross-Origin Resource Sharing (CORS) is restricted to authorized client origins (`CLIENT_ORIGIN` and `http://localhost:3001`) with `credentials: true`.
+- Cross-Origin Resource Sharing (CORS) uses an exact origin allowlist with credentials. It includes localhost and the production Vercel origin; `CLIENT_ORIGIN` may contain additional comma-separated frontend origins (including exact Vercel preview/custom domains).
 
 ---
 
@@ -374,7 +374,7 @@ The physical station design incorporates off-grid solar telemetry and physical f
 ```ini
 PORT=3000
 NODE_ENV=development
-CLIENT_ORIGIN=http://localhost:3001
+CLIENT_ORIGIN=http://localhost:3001,https://stray-safe-telemetry.vercel.app
 DATABASE_URL=postgresql://user:password@ep-sample-pooler.us-east-2.aws.neon.tech/stray_safe?sslmode=require
 BETTER_AUTH_SECRET=development-only-secret-change-in-production-min-32-chars
 ALLOWED_EMAIL_DOMAIN=cvsu.edu.ph
@@ -384,7 +384,9 @@ MAX_MANUAL_PORTION_GRAMS=300
 
 ### 9.2 Client Configuration (`client/.env.local`)
 ```ini
-NEXT_PUBLIC_API_URL=http://localhost:3001/api
+# Optional. Leave unset for same-origin /api on the unified Vercel deployment.
+# Locally, use the Next dev origin or leave unset to use its /api proxy.
+# NEXT_PUBLIC_API_URL=http://localhost:3001/api
 NEXT_PUBLIC_WEATHER_API_KEY=your_openweathermap_api_key
 ```
 

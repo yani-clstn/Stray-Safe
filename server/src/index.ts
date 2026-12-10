@@ -54,8 +54,20 @@ app.use(
   }),
 );
 
-const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:3001";
-app.use(cors({ origin: [clientOrigin, "http://localhost:3001"], credentials: true }));
+const configuredClientOrigins = (process.env.CLIENT_ORIGIN ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+  .map((origin) => new URL(origin).origin);
+const allowedClientOrigins = new Set([
+  "http://localhost:3001",
+  "https://stray-safe-telemetry.vercel.app",
+  ...configuredClientOrigins,
+]);
+app.use(cors({
+  origin: (origin, callback) => callback(null, !origin || allowedClientOrigins.has(origin)),
+  credentials: true,
+}));
 app.use(express.json({ limit: "100kb" }));
 
 const authLimiter = rateLimit({
@@ -74,6 +86,10 @@ const apiLimiter = rateLimit({
   message: { error: "Too many requests. Please slow down and try again shortly." },
 });
 
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 app.use("/api", apiLimiter);
 
 const stationIdSchema = z.string().regex(/^[a-zA-Z0-9_-]+$/);

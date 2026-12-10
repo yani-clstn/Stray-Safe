@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Clock, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { api, type Reading } from "@/lib/api";
 
-const STATION_ID = "station-01";
 const TELEMETRY_REFRESH_MS = 15_000;
 const COMMAND_POLL_MS = 3_000;
 const COMMAND_STATUS_TIMEOUT_MS = 125_000;
@@ -48,6 +47,7 @@ function formatTelemetryAge(reading: Reading | null, now: number): string {
 }
 
 export default function AdminTelemetryControlsPage() {
+  const [stationId, setStationId] = useState<string | null>(null);
   // Manual Hardware Overrides
   const [selectedPortion, setSelectedPortion] = useState<PortionOption>(150);
   const [dispensingFood, setDispensingFood] = useState(false);
@@ -111,13 +111,38 @@ export default function AdminTelemetryControlsPage() {
 
   useEffect(() => {
     let active = true;
+    api.stations.list()
+      .then((stations) => {
+        if (!active) return;
+        const primaryStation = stations[0];
+        if (!primaryStation) {
+          setStationError("No station is registered.");
+          setStationLoading(false);
+          return;
+        }
+        setStationId(primaryStation.id);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setStationError(getErrorMessage(error));
+        setStationLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!stationId) return;
+    let active = true;
     let inFlight = false;
 
     const loadLatestReading = async () => {
       if (inFlight) return;
       inFlight = true;
       try {
-        const reading = await api.readings.latest(STATION_ID);
+        const reading = await api.readings.latest(stationId);
         if (active) {
           setStationReading(reading);
           setStationError(null);
@@ -150,16 +175,16 @@ export default function AdminTelemetryControlsPage() {
       active = false;
       window.clearInterval(intervalId);
     };
-  }, []);
+  }, [stationId]);
 
   useEffect(() => {
-    if (!commandPoll) return;
+    if (!commandPoll || !stationId) return;
     let active = true;
     let timeoutId: number | undefined;
 
     const checkCommand = async () => {
       try {
-        const commands = await api.admin.commands(STATION_ID);
+        const commands = await api.admin.commands(stationId);
         if (!active) return;
         const command = commands.find((item) => item.id === commandPoll.id);
         if (!command) {
@@ -198,9 +223,13 @@ export default function AdminTelemetryControlsPage() {
       active = false;
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
-  }, [commandPoll, notify]);
+  }, [commandPoll, notify, stationId]);
 
   async function handleDispenseNow() {
+    if (!stationId) {
+      notify("No station is available for dispensing.", "error");
+      return;
+    }
     if (!settingsReady || settingsError) {
       notify("Cannot dispense until station settings are loaded successfully.", "error");
       return;
@@ -211,7 +240,7 @@ export default function AdminTelemetryControlsPage() {
     }
     setDispensingFood(true);
     try {
-      const command = await api.admin.command(STATION_ID, "food", selectedPortion);
+      const command = await api.admin.command(stationId, "food", selectedPortion);
       setCommandPoll({ id: command.id, startedAt: Date.now(), grams: selectedPortion });
       notify(`Queued ${selectedPortion}g food command. Waiting for station acknowledgement.`, "pending");
     } catch (error) {
@@ -258,6 +287,10 @@ export default function AdminTelemetryControlsPage() {
 
   async function handleUpdateStock(e: React.FormEvent) {
     e.preventDefault();
+    if (!stationId) {
+      notify("No station is available for logging a restock.", "error");
+      return;
+    }
     const numericGrams = Number(restockGrams);
     if (!numericGrams || numericGrams <= 0) {
       notify("Enter a valid restock amount in grams (e.g., 1000).");
@@ -270,7 +303,7 @@ export default function AdminTelemetryControlsPage() {
 
     setUpdatingStock(true);
     try {
-      await api.admin.restock(STATION_ID, numericGrams);
+      await api.admin.restock(stationId, numericGrams);
       setRestockGrams("");
       notify(
         `Logged +${numericGrams}g physical restock. The live level will update from the load cell.`,
