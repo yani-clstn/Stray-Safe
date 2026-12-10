@@ -12,7 +12,6 @@ const links = [
   { label: "Features", href: "/features" },
   { label: "How It Works", href: "/how-it-works" },
   { label: "Dashboard", href: "/dashboard" },
-  { label: "Live Feed", href: "/dashboard/overview", live: true },
   { label: "Donate", href: "/donate" },
 ];
 
@@ -61,19 +60,13 @@ export default function Navbar() {
         {/* Desktop Navigation Links */}
         <nav aria-label="Main navigation" className="hidden items-center gap-4 lg:flex lg:gap-8">
           {(isDevelopersPage ? links.filter(({ href }) => href !== "/") : links).map(
-            ({ label, href, live }) => (
+            ({ label, href }) => (
               <Link
                 key={href}
                 href={href}
                 onClick={() => setMoreOpen(false)}
                 className={`${linkClass(href)} inline-flex items-center gap-1.5 whitespace-nowrap`}
               >
-                {live && (
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
-                  />
-                )}
                 <span>{label}</span>
               </Link>
             )
@@ -137,7 +130,7 @@ export default function Navbar() {
           aria-label="Mobile navigation"
           className="mx-auto grid max-w-7xl grid-cols-2 gap-1.5 px-6 py-4"
         >
-          {links.map(({ label, href, live }) => (
+          {links.map(({ label, href }) => (
             <Link
               key={href}
               href={href}
@@ -147,12 +140,6 @@ export default function Navbar() {
                 setMoreOpen(false);
               }}
             >
-              {live && (
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
-                />
-              )}
               <span>{label}</span>
             </Link>
           ))}
