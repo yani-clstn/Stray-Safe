@@ -1,27 +1,62 @@
 "use client";
 
-import { getApiBase } from "@/lib/apiBase";
-import React, { useEffect, useState } from "react";
-import { Great_Vibes } from "next/font/google";
-import { Clock, CheckCircle2, Loader2 } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Clock, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { api, type Reading } from "@/lib/api";
 
-const scriptFont = Great_Vibes({ subsets: ["latin"], weight: "400" });
-
-const API_BASE = getApiBase();
 const STATION_ID = "station-01";
+const TELEMETRY_REFRESH_MS = 15_000;
+const COMMAND_POLL_MS = 3_000;
+const COMMAND_STATUS_TIMEOUT_MS = 125_000;
 
 type PortionOption = 50 | 100 | 150;
+type FeedbackKind = "success" | "error" | "pending";
+type StatusFeedback = { message: string; kind: FeedbackKind };
+type CommandPoll = { id: string; startedAt: number; grams: number };
+
+function getErrorMessage(error: unknown): string {
+  if (!(error instanceof Error)) return "An unexpected request error occurred.";
+  try {
+    const body = JSON.parse(error.message) as { error?: unknown; message?: unknown };
+    if (typeof body.error === "string") return body.error;
+    if (typeof body.message === "string") return body.message;
+  } catch {
+    // The response may not contain JSON.
+  }
+  return error.message;
+}
+
+function parseSettingNumber(value: string | undefined, fallback: number): number {
+  if (value === undefined || value.trim() === "") return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function formatTelemetryAge(reading: Reading | null, now: number): string {
+  if (!reading) return "No telemetry received yet.";
+  const recordedAt = Date.parse(reading.recordedAt);
+  if (!Number.isFinite(recordedAt)) return "Last-seen time is unavailable.";
+
+  const seconds = Math.max(0, Math.floor((now - recordedAt) / 1000));
+  const age =
+    seconds < 60
+      ? `${seconds}s ago`
+      : seconds < 3600
+        ? `${Math.floor(seconds / 60)}m ago`
+        : `${Math.floor(seconds / 3600)}h ago`;
+  return `Last telemetry ${age} (${new Date(recordedAt).toLocaleTimeString()})`;
+}
 
 export default function AdminTelemetryControlsPage() {
-  const [adminFirstName, setAdminFirstName] = useState("Admin");
-  const [isOpen, setIsOpen] = useState(true);
-
   // Manual Hardware Overrides
   const [selectedPortion, setSelectedPortion] = useState<PortionOption>(150);
   const [dispensingFood, setDispensingFood] = useState(false);
-  const [runningPump, setRunningPump] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
-  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [savingMaintenance, setSavingMaintenance] = useState(false);
+  const [commandPoll, setCommandPoll] = useState<CommandPoll | null>(null);
+  const [statusFeedback, setStatusFeedback] = useState<StatusFeedback | null>(null);
 
   // Thresholds & Restock
   const [foodThreshold, setFoodThreshold] = useState(25);
@@ -32,145 +67,193 @@ export default function AdminTelemetryControlsPage() {
   const [restockGrams, setRestockGrams] = useState("");
   const [updatingStock, setUpdatingStock] = useState(false);
 
-  // Diagnostics status
-  const [diagnostics, setDiagnostics] = useState({
-    wifi: "ESP32 Wi-Fi Signal - Strong",
-    foodSensor: "Ultrasonic Food Sensor - OK",
-    waterSensor: "Water Level Sensor - OK",
-    pirSensor: "PIR Motion Sensor - Idle",
-    relay: "Servo & Pump Relay - Ready",
-  });
+  // Latest station telemetry and freshness
+  const [stationReading, setStationReading] = useState<Reading | null>(null);
+  const [stationError, setStationError] = useState<string | null>(null);
+  const [stationLoading, setStationLoading] = useState(true);
+  const [clock, setClock] = useState(() => Date.now());
+  const readingAgeMs = stationReading
+    ? Math.max(0, clock - Date.parse(stationReading.recordedAt))
+    : Number.POSITIVE_INFINITY;
+  const stationOnline =
+    stationReading?.status === "online" && readingAgeMs <= 10 * 60 * 1000;
 
-  useEffect(() => {
-    fetch(`${API_BASE}/api/auth/session`, { credentials: "include" })
-      .then((res) => res.json())
-      .then((data) => {
-        const rawName: string | undefined = data?.user?.name;
-        if (rawName && rawName.trim().length > 0) {
-          setAdminFirstName(rawName.trim().split(/\s+/)[0]);
-        } else if (data?.user?.email) {
-          setAdminFirstName(String(data.user.email).split("@")[0]);
-        }
-      })
-      .catch(() => {});
-
-    fetch(`${API_BASE}/api/admin/settings`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data) return;
-        if (typeof data.lowFoodThreshold === "number") {
-          setFoodThreshold(data.lowFoodThreshold);
-        }
-        if (typeof data.lowWaterThreshold === "number") {
-          setWaterThreshold(data.lowWaterThreshold);
-        }
-      })
-      .catch(() => {});
-
-    fetch(`${API_BASE}/api/stations/${STATION_ID}/latest`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data) return;
-        if (typeof data.isOpen === "boolean") setIsOpen(data.isOpen);
-        if (typeof data.motionEvent === "boolean") {
-          setDiagnostics((prev) => ({
-            ...prev,
-            pirSensor: data.motionEvent
-              ? "PIR Motion Sensor - Animal Detected"
-              : "PIR Motion Sensor - Idle",
-          }));
-        }
-      })
-      .catch(() => {});
+  const notify = useCallback((message: string, kind: FeedbackKind = "success") => {
+    setStatusFeedback({ message, kind });
+    if (kind !== "pending") {
+      window.setTimeout(() => {
+        setStatusFeedback((prev) => (prev?.message === message ? null : prev));
+      }, 5000);
+    }
   }, []);
 
-  function notify(message: string) {
-    setStatusFeedback(message);
-    window.setTimeout(() => {
-      setStatusFeedback((prev) => (prev === message ? null : prev));
-    }, 4000);
-  }
+  useEffect(() => {
+    let active = true;
+    api.admin.settings()
+      .then((settings) => {
+        if (!active) return;
+        setFoodThreshold(parseSettingNumber(settings.lowFoodThreshold, 25));
+        setWaterThreshold(parseSettingNumber(settings.lowWaterThreshold, 45));
+        setMaintenanceMode(settings.maintenanceMode === "true");
+        setSettingsError(null);
+      })
+      .catch((error: unknown) => {
+        if (active) setSettingsError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (active) setSettingsReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+
+    const loadLatestReading = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const reading = await api.readings.latest(STATION_ID);
+        if (active) {
+          setStationReading(reading);
+          setStationError(null);
+        }
+      } catch (error) {
+        if (active) {
+          const message = getErrorMessage(error);
+          if (message.toLowerCase().includes("no reading available")) {
+            setStationReading(null);
+            setStationError(null);
+          } else {
+            setStationError(message);
+          }
+        }
+      } finally {
+        inFlight = false;
+        if (active) {
+          setStationLoading(false);
+          setClock(Date.now());
+        }
+      }
+    };
+
+    void loadLatestReading();
+    const intervalId = window.setInterval(
+      () => void loadLatestReading(),
+      TELEMETRY_REFRESH_MS,
+    );
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!commandPoll) return;
+    let active = true;
+    let timeoutId: number | undefined;
+
+    const checkCommand = async () => {
+      try {
+        const commands = await api.admin.commands(STATION_ID);
+        if (!active) return;
+        const command = commands.find((item) => item.id === commandPoll.id);
+        if (!command) {
+          throw new Error("The queued command was not found in station command history.");
+        }
+
+        if (command.status !== "pending") {
+          if (command.status === "executed") {
+            notify(`Station executed the ${commandPoll.grams}g food command.`, "success");
+          } else {
+            notify(
+              `Station ${command.status} the food command${command.error ? `: ${command.error}` : "."}`,
+              "error",
+            );
+          }
+          setCommandPoll(null);
+          return;
+        }
+
+        if (Date.now() - commandPoll.startedAt >= COMMAND_STATUS_TIMEOUT_MS) {
+          notify("The command is still pending; no final station acknowledgement was received.", "error");
+          setCommandPoll(null);
+          return;
+        }
+
+        timeoutId = window.setTimeout(() => void checkCommand(), COMMAND_POLL_MS);
+      } catch (error) {
+        if (!active) return;
+        notify(`Unable to check command status: ${getErrorMessage(error)}`, "error");
+        setCommandPoll(null);
+      }
+    };
+
+    void checkCommand();
+    return () => {
+      active = false;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, [commandPoll, notify]);
 
   async function handleDispenseNow() {
+    if (!settingsReady || settingsError) {
+      notify("Cannot dispense until station settings are loaded successfully.", "error");
+      return;
+    }
     if (maintenanceMode) {
-      notify("Maintenance Mode is active — disable it first to dispense kibble.");
+      notify("Maintenance Mode is active. Disable it before dispensing food.", "error");
       return;
     }
     setDispensingFood(true);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/command`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          stationId: STATION_ID,
-          type: "food",
-          grams: selectedPortion,
-        }),
-      });
-      if (!res.ok) throw new Error("Command failed");
-      notify(`Queued ${selectedPortion}g kibble dispense command for ${STATION_ID}.`);
-    } catch {
-      notify(`Queued ${selectedPortion}g kibble dispense (local preview).`);
+      const command = await api.admin.command(STATION_ID, "food", selectedPortion);
+      setCommandPoll({ id: command.id, startedAt: Date.now(), grams: selectedPortion });
+      notify(`Queued ${selectedPortion}g food command. Waiting for station acknowledgement.`, "pending");
+    } catch (error) {
+      notify(`Could not queue food command: ${getErrorMessage(error)}`, "error");
     } finally {
       setDispensingFood(false);
     }
   }
 
-  async function handleRunRefillCycle() {
-    if (maintenanceMode) {
-      notify("Maintenance Mode is active — disable it first to run water pump.");
+  async function handleToggleMaintenance(checked: boolean) {
+    if (!settingsReady || settingsError) {
+      notify("Cannot change maintenance mode until station settings are loaded.", "error");
       return;
     }
-    setRunningPump(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/command`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          stationId: STATION_ID,
-          type: "water",
-          grams: 15,
-        }),
-      });
-      if (!res.ok) throw new Error("Refill command failed");
-      notify("Queued 15s water pump refill cycle.");
-    } catch {
-      notify("Queued 15s water pump refill cycle (local preview).");
-    } finally {
-      setRunningPump(false);
-    }
-  }
-
-  async function handleToggleMaintenance(checked: boolean) {
+    const previousValue = maintenanceMode;
     setMaintenanceMode(checked);
+    setSavingMaintenance(true);
     try {
-      await fetch(`${API_BASE}/api/admin/settings`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ maintenanceMode: checked }),
-      });
-    } catch {}
-    notify(
-      checked
-        ? "Maintenance Mode enabled — automated and manual dispensing paused."
-        : "Maintenance Mode disabled — station ready for dispensing."
-    );
+      await api.admin.updateSettings({ maintenanceMode: String(checked) });
+      notify(checked ? "Maintenance Mode enabled." : "Maintenance Mode disabled.", "success");
+    } catch (error) {
+      setMaintenanceMode(previousValue);
+      notify(`Could not save maintenance mode: ${getErrorMessage(error)}`, "error");
+    } finally {
+      setSavingMaintenance(false);
+    }
   }
 
   async function handleSaveThreshold(key: "lowFoodThreshold" | "lowWaterThreshold", val: number) {
+    if (!settingsReady || settingsError) {
+      notify("Cannot save alert thresholds until station settings are loaded.", "error");
+      return;
+    }
     setSavingThresholds(true);
     try {
-      await fetch(`${API_BASE}/api/admin/settings`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ [key]: val }),
-      });
-    } catch {}
-    setSavingThresholds(false);
+      await api.admin.updateSettings({ [key]: String(val) });
+      notify("Alert threshold saved.", "success");
+    } catch (error) {
+      notify(`Could not save alert threshold: ${getErrorMessage(error)}`, "error");
+    } finally {
+      setSavingThresholds(false);
+    }
   }
 
   async function handleUpdateStock(e: React.FormEvent) {
@@ -180,35 +263,88 @@ export default function AdminTelemetryControlsPage() {
       notify("Enter a valid restock amount in grams (e.g., 1000).");
       return;
     }
+    if (!Number.isInteger(numericGrams)) {
+      notify("Enter the restock amount as a whole number of grams.", "error");
+      return;
+    }
 
     setUpdatingStock(true);
     try {
-      await fetch(`${API_BASE}/api/contributions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          stationId: STATION_ID,
-          gramsAdded: numericGrams,
-          source: "admin-physical-restock",
-        }),
-      });
+      await api.admin.restock(STATION_ID, numericGrams);
       setRestockGrams("");
-      notify(`Logged +${numericGrams}g physical food restock.`);
-    } catch {
-      setRestockGrams("");
-      notify(`Logged +${numericGrams}g physical food restock (local preview).`);
+      notify(
+        `Logged +${numericGrams}g physical restock. The live level will update from the load cell.`,
+        "success",
+      );
+    } catch (error) {
+      notify(`Could not log physical restock: ${getErrorMessage(error)}`, "error");
     } finally {
       setUpdatingStock(false);
     }
   }
 
-  const diagnosticItems = [
-    diagnostics.wifi,
-    diagnostics.foodSensor,
-    diagnostics.waterSensor,
-    diagnostics.pirSensor,
-    diagnostics.relay,
+  const staleSuffix = stationReading && !stationOnline ? " (last reading)" : "";
+  const diagnosticValue = (value: string) =>
+    stationReading ? `${value}${staleSuffix}` : stationLoading ? "Checking..." : "No reading";
+  const diagnosticItems: {
+    label: string;
+    value: string;
+    state: "live" | "stale" | "unavailable" | "info";
+  }[] = [
+    {
+      label: "ESP32 station connection",
+      value: stationReading
+        ? stationOnline
+          ? "Online"
+          : "Offline"
+        : stationLoading
+          ? "Checking..."
+          : "No telemetry",
+      state: stationOnline ? "live" : stationReading ? "stale" : "unavailable",
+    },
+    {
+      label: "HX711 Load Cell (GPIO 25/26)",
+      value: diagnosticValue(stationReading ? `${stationReading.foodLevel}% food level` : ""),
+      state: stationOnline ? "live" : stationReading ? "stale" : "unavailable",
+    },
+    {
+      label: "Water Level Sensor (GPIO 33)",
+      value: diagnosticValue(
+        stationReading
+          ? stationReading.waterLevel >= 50
+            ? "Water detected"
+            : "No water detected"
+          : "",
+      ),
+      state: stationOnline ? "live" : stationReading ? "stale" : "unavailable",
+    },
+    {
+      label: "Camera Trigger (GPIO 32)",
+      value: diagnosticValue(
+        stationReading
+          ? stationReading.motionEvent
+            ? "Triggered"
+            : "Idle"
+          : "",
+      ),
+      state: stationOnline ? "live" : stationReading ? "stale" : "unavailable",
+    },
+    {
+      label: "INA219 Solar / 25V Battery Monitor",
+      value: diagnosticValue(
+        stationReading
+          ? `${stationReading.solarVoltage?.toFixed(2) ?? "—"} V solar · ${stationReading.batteryPercentage?.toFixed(1) ?? "—"}% battery`
+          : "",
+      ),
+      state: stationOnline ? "live" : stationReading ? "stale" : "unavailable",
+    },
+    {
+      label: "MG996R Feeder Servo (GPIO 27)",
+      value: stationOnline
+        ? "No actuator feedback reported"
+        : "Actuator state unavailable while station is offline",
+      state: "info",
+    },
   ];
 
   return (
@@ -225,9 +361,24 @@ export default function AdminTelemetryControlsPage() {
         </div>
 
         {statusFeedback && (
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#608460]/30 bg-[#C2D198]/40 px-4 py-1.5 text-xs font-semibold text-[#243024]">
-            <CheckCircle2 className="h-3.5 w-3.5 text-[#608460]" />
-            <span>{statusFeedback}</span>
+          <div
+            role={statusFeedback.kind === "error" ? "alert" : "status"}
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold ${
+              statusFeedback.kind === "error"
+                ? "border-red-300 bg-red-50 text-red-800"
+                : statusFeedback.kind === "pending"
+                  ? "border-[#756BAA]/30 bg-[#C0AAEA]/25 text-[#243024]"
+                  : "border-[#608460]/30 bg-[#C2D198]/40 text-[#243024]"
+            }`}
+          >
+            {statusFeedback.kind === "error" ? (
+              <AlertCircle className="h-3.5 w-3.5 text-red-700" />
+            ) : statusFeedback.kind === "pending" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#756BAA]" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#608460]" />
+            )}
+            <span>{statusFeedback.message}</span>
           </div>
         )}
       </div>
@@ -246,10 +397,10 @@ export default function AdminTelemetryControlsPage() {
 
             <span
               className={`px-4 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase text-[#FFFFEA] ${
-                isOpen ? "bg-[#608460]" : "bg-[#756BAA]"
+                stationOnline ? "bg-[#608460]" : "bg-[#756BAA]"
               }`}
             >
-              {isOpen ? "OPEN" : "CLOSED"}
+              {stationOnline ? "ONLINE" : stationReading ? "OFFLINE" : stationLoading ? "CHECKING" : "NO DATA"}
             </span>
           </div>
 
@@ -264,6 +415,7 @@ export default function AdminTelemetryControlsPage() {
                     key={portion}
                     type="button"
                     onClick={() => setSelectedPortion(portion)}
+                    disabled={dispensingFood || commandPoll !== null}
                     className={`h-10 min-w-[58px] px-3.5 rounded-xl text-xs font-bold border transition ${
                       active
                         ? "bg-[#756BAA] text-[#FFFFEA] border-[#756BAA] shadow-sm"
@@ -278,29 +430,26 @@ export default function AdminTelemetryControlsPage() {
               <button
                 type="button"
                 onClick={handleDispenseNow}
-                disabled={dispensingFood}
-                className="h-10 px-5 rounded-xl bg-[#608460] text-[#FFFFEA] text-xs font-bold shadow-sm hover:bg-[#608460]/90 disabled:opacity-60 transition inline-flex items-center gap-1.5"
+                disabled={
+                  dispensingFood ||
+                  commandPoll !== null ||
+                  !settingsReady ||
+                  settingsError !== null ||
+                  maintenanceMode
+                }
+                className="h-10 px-5 rounded-xl bg-[#608460] text-[#FFFFEA] text-xs font-bold shadow-sm hover:bg-[#608460]/90 disabled:cursor-not-allowed disabled:opacity-60 transition inline-flex items-center gap-1.5"
               >
-                {dispensingFood && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>Dispense Now</span>
+                {(dispensingFood || commandPoll !== null) && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                <span>{commandPoll ? "Waiting for station..." : "Dispense Now"}</span>
               </button>
             </div>
-          </div>
-
-          {/* Water Pump Control */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-xs font-medium text-[#243024]">
-              Water Pump Control
-            </span>
-            <button
-              type="button"
-              onClick={handleRunRefillCycle}
-              disabled={runningPump}
-              className="h-10 px-5 rounded-xl bg-[#756BAA] text-[#FFFFEA] text-xs font-bold shadow-sm hover:bg-[#756BAA]/90 disabled:opacity-60 transition inline-flex items-center gap-1.5"
-            >
-              {runningPump && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>Run 15s Refill Cycle</span>
-            </button>
+            {maintenanceMode && (
+              <p className="text-xs font-medium text-[#756BAA]">
+                Dispensing is blocked while Maintenance Mode is enabled.
+              </p>
+            )}
           </div>
 
           {/* Maintenance Mode Toggle */}
@@ -310,11 +459,21 @@ export default function AdminTelemetryControlsPage() {
                 type="checkbox"
                 checked={maintenanceMode}
                 onChange={(e) => handleToggleMaintenance(e.target.checked)}
+                disabled={!settingsReady || settingsError !== null || savingMaintenance || commandPoll !== null}
                 className="h-4 w-4 rounded accent-[#608460]"
               />
-              <span>Maintenance Mode (Pause Dispensing)</span>
+              <span>
+                {savingMaintenance
+                  ? "Saving Maintenance Mode..."
+                  : "Maintenance Mode (Pause Dispensing)"}
+              </span>
             </label>
           </div>
+          {settingsError && (
+            <p role="alert" className="text-xs text-red-700">
+              Could not load station settings: {settingsError}
+            </p>
+          )}
         </section>
 
         {/* Card 2: Live Sensor & Actuator Diagnostics */}
@@ -322,33 +481,54 @@ export default function AdminTelemetryControlsPage() {
           <h2 className="font-bold text-base text-[#243024] mb-4">
             Live Sensor &amp; Actuator Diagnostics
           </h2>
+          <p className="mb-4 text-xs text-[#4F5E4F]">
+            {formatTelemetryAge(stationReading, clock)}
+          </p>
+          {stationError && (
+            <p role="alert" className="mb-3 text-xs text-red-700">
+              Could not refresh station telemetry: {stationError}
+            </p>
+          )}
 
           <ul className="space-y-3">
-            {diagnosticItems.map((label) => (
+            {diagnosticItems.map((item) => (
               <li
-                key={label}
+                key={item.label}
                 className="flex items-center gap-3 text-sm text-[#243024]"
               >
-                <span className="h-2.5 w-2.5 rounded-full bg-[#608460] shrink-0" />
-                <span>{label}</span>
+                <span
+                  className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                    item.state === "live"
+                      ? "bg-[#608460]"
+                      : item.state === "info"
+                        ? "bg-[#4F5E4F]/60"
+                        : "bg-[#756BAA]"
+                  }`}
+                />
+                <span>
+                  <strong className="font-semibold">{item.label}:</strong> {item.value}
+                </span>
               </li>
             ))}
           </ul>
         </section>
       </div>
 
-      {/* Bottom Row: Threshold & Physical Restock + Log Physical Restock */}
+      {/* Bottom Row: Alert Thresholds + Physical Restock Log */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Card 3: Threshold & Physical Restock */}
+        {/* Card 3: Alert Thresholds */}
         <section className="rounded-3xl bg-[#FFFFEA] border border-[#756BAA]/20 p-6 shadow-sm space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-base text-[#243024]">
-              Threshold &amp; Physical Restock
+              Alert Thresholds
             </h2>
             {savingThresholds && (
               <span className="text-[11px] font-medium text-[#4F5E4F]">Saving...</span>
             )}
           </div>
+          <p className="-mt-3 text-xs text-[#4F5E4F]">
+            Alerts are created when readings fall below these levels.
+          </p>
 
           {/* Food Alert Threshold */}
           <div className="space-y-2">
@@ -369,18 +549,19 @@ export default function AdminTelemetryControlsPage() {
                 max={80}
                 value={foodThreshold}
                 onChange={(e) => setFoodThreshold(Number(e.target.value))}
-                onMouseUp={() => handleSaveThreshold("lowFoodThreshold", foodThreshold)}
-                onTouchEnd={() => handleSaveThreshold("lowFoodThreshold", foodThreshold)}
+                onPointerUp={() => handleSaveThreshold("lowFoodThreshold", foodThreshold)}
+                onKeyUp={() => handleSaveThreshold("lowFoodThreshold", foodThreshold)}
+                disabled={!settingsReady || settingsError !== null || savingThresholds}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
             </div>
           </div>
 
-          {/* Water Auto Refill Threshold */}
+          {/* Low Water Alert Threshold */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-[#756BAA]">
               <label htmlFor="water-threshold-slider">
-                Water Auto Refill Threshold ({waterThreshold}%)
+                Low Water Alert Threshold ({waterThreshold}%)
               </label>
             </div>
             <div className="relative h-4 w-full rounded-full bg-[#C0AAEA]/30 overflow-hidden flex items-center">
@@ -395,8 +576,9 @@ export default function AdminTelemetryControlsPage() {
                 max={90}
                 value={waterThreshold}
                 onChange={(e) => setWaterThreshold(Number(e.target.value))}
-                onMouseUp={() => handleSaveThreshold("lowWaterThreshold", waterThreshold)}
-                onTouchEnd={() => handleSaveThreshold("lowWaterThreshold", waterThreshold)}
+                onPointerUp={() => handleSaveThreshold("lowWaterThreshold", waterThreshold)}
+                onKeyUp={() => handleSaveThreshold("lowWaterThreshold", waterThreshold)}
+                disabled={!settingsReady || settingsError !== null || savingThresholds}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
             </div>
@@ -408,12 +590,15 @@ export default function AdminTelemetryControlsPage() {
           <h2 className="font-bold text-base text-[#243024] mb-4">
             Log Physical Restock
           </h2>
+          <p className="-mt-3 mb-4 text-xs text-[#4F5E4F]">
+            Records the restock; the live food level still comes from the load cell.
+          </p>
 
           <form onSubmit={handleUpdateStock} className="flex flex-wrap items-center gap-3 my-auto">
             <input
               type="number"
               min={1}
-              step="any"
+              step={1}
               value={restockGrams}
               onChange={(e) => setRestockGrams(e.target.value)}
               placeholder="Grams (e.g. 1000)"

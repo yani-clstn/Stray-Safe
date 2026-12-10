@@ -62,9 +62,13 @@ const apiLimiter = (0, express_rate_limit_1.rateLimit)({
 });
 app.use("/api", apiLimiter);
 const stationIdSchema = zod_1.z.string().regex(/^[a-zA-Z0-9_-]+$/);
+const WATER_PUMP_INSTALLED = false;
 const commandSchema = zod_1.z.object({
     type: zod_1.z.enum(["food", "water"]),
     grams: zod_1.z.number().int().positive().max(Number(process.env.MAX_MANUAL_PORTION_GRAMS ?? 300)),
+});
+const physicalRestockSchema = zod_1.z.object({
+    gramsAdded: zod_1.z.number().int().positive(),
 });
 const ackSchema = zod_1.z.object({
     status: zod_1.z.enum(["executed", "failed"]),
@@ -355,8 +359,8 @@ app.post("/api/readings", asyncRoute(async (req, res) => {
         parsed.data.motionEvent,
     ]);
     const [foodThreshold, waterThreshold] = await Promise.all([
-        settingThreshold(["lowFoodThreshold", "low_food_threshold"], 20),
-        settingThreshold(["lowWaterThreshold", "low_water_threshold"], 20),
+        settingThreshold(["lowFoodThreshold", "low_food_threshold"], 25),
+        settingThreshold(["lowWaterThreshold", "low_water_threshold"], 45),
     ]);
     const alertsToCreate = [];
     if (parsed.data.foodLevel < foodThreshold) {
@@ -1050,6 +1054,15 @@ app.post("/api/admin/stations/:id/commands", auth_js_1.requireAdmin, validateSta
         res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid command" });
         return;
     }
+    if (parsed.data.type === "water" && !WATER_PUMP_INSTALLED) {
+        res.status(409).json({ error: "Water refill is unavailable because no pump or valve is installed." });
+        return;
+    }
+    const maintenance = await pool.query("SELECT value FROM settings WHERE key = 'maintenanceMode'");
+    if (maintenance.rows[0]?.value === "true") {
+        res.status(409).json({ error: "Dispensing is blocked while Maintenance Mode is enabled." });
+        return;
+    }
     await expireCommands(String(req.params.id));
     const current = await pool.query(`SELECT r.food_level AS "foodLevel", r.recorded_at AS "recordedAt",
       (SELECT count(*) FROM device_commands WHERE station_id = $1 AND requested_by = $2
@@ -1085,6 +1098,29 @@ app.get("/api/admin/commands/:id", auth_js_1.requireAdmin, validateStation, asyn
       created_at AS "createdAt", expires_at AS "expiresAt", executed_at AS "executedAt", error
      FROM device_commands WHERE station_id = $1 ORDER BY created_at DESC LIMIT 20`, [String(req.params.id)]);
     res.json(result.rows);
+}));
+app.post("/api/admin/stations/:id/restocks", auth_js_1.requireAdmin, validateStation, asyncRoute(async (req, res) => {
+    const parsed = physicalRestockSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({ error: "Restock amount must be a positive whole number of grams." });
+        return;
+    }
+    const stationId = String(req.params.id);
+    const station = await pool.query("SELECT id FROM stations WHERE id = $1", [stationId]);
+    if (!station.rowCount) {
+        res.status(404).json({ error: "Station not found" });
+        return;
+    }
+    await audit(res.locals.admin.email, "station.restock", stationId, {
+        gramsAdded: parsed.data.gramsAdded,
+        unit: "g",
+    });
+    res.status(201).json({
+        ok: true,
+        stationId,
+        gramsAdded: parsed.data.gramsAdded,
+        recordedAt: new Date().toISOString(),
+    });
 }));
 app.get("/api/stations/:id/commands/pending", requireStation, asyncRoute(async (req, res) => {
     await expireCommands(res.locals.stationId);

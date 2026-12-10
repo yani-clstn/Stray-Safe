@@ -106,7 +106,8 @@ export const api = {
     get: (id: string) => request<Station>(`/api/stations/${id}`),
   },
   readings: {
-    latest: (stationId: string) => request<Reading>(`/api/stations/${stationId}/latest`),
+    latest: (stationId: string) =>
+      request<Reading>(`/api/stations/${stationId}/latest`, { cache: "no-store" }),
   },
   alerts: {
     list: (stationId: string, resolved?: boolean) =>
@@ -146,9 +147,15 @@ export const api = {
       request<Command>(`/api/admin/stations/${stationId}/commands`, {
         method: "POST", body: JSON.stringify({ type, grams }),
       }),
-    commands: (stationId: string) => request<Command[]>(`/api/admin/commands/${stationId}`),
+    restock: (stationId: string, gramsAdded: number) =>
+      request<{ ok: boolean; stationId: string; gramsAdded: number; recordedAt: string }>(
+        `/api/admin/stations/${stationId}/restocks`,
+        { method: "POST", body: JSON.stringify({ gramsAdded }) },
+      ),
+    commands: (stationId: string) =>
+      request<Command[]>(`/api/admin/commands/${stationId}`, { cache: "no-store" }),
     audit: () => request<AuditEntry[]>("/api/admin/audit"),
-    settings: () => request<Record<string, string>>("/api/admin/settings"),
+    settings: () => request<Record<string, string>>("/api/admin/settings", { cache: "no-store" }),
     updateSettings: (settings: Record<string, string>) =>
       request("/api/admin/settings", { method: "PUT", body: JSON.stringify(settings) }),
   },

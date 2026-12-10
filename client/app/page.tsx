@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
@@ -14,7 +14,6 @@ import {
   Camera,
 } from "lucide-react";
 import { getCampusHour, useTimeTheme } from "@/components/TimeThemeProvider";
-import { PublicCameraPreview } from "@/components/PublicCameraPreview";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -125,30 +124,10 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 function StandbyFeed({
   stationId,
   isDark,
-  onReady,
 }: {
   stationId: string;
   isDark: boolean;
-  onReady: (ready: boolean) => void;
 }) {
-  const checkStream = useCallback(async () => {
-    try {
-      const res = await fetch(
-        `/api/stations/${encodeURIComponent(stationId)}/camera/preview?t=${Date.now()}`,
-        { cache: "no-store" },
-      );
-      onReady(res.ok);
-    } catch {
-      onReady(false);
-    }
-  }, [stationId, onReady]);
-
-  useEffect(() => {
-    checkStream();
-    const id = window.setInterval(checkStream, 12000);
-    return () => window.clearInterval(id);
-  }, [checkStream]);
-
   return (
     <div
       className={`relative flex h-56 sm:h-64 w-full flex-col items-center justify-center overflow-hidden rounded-2xl border backdrop-blur-md transition-colors ${
@@ -157,7 +136,6 @@ function StandbyFeed({
           : "bg-white/75 border-[#756BAA]/20 text-[#243024]"
       }`}
     >
-      {/* Ambient Lavender & Sage Glows */}
       <motion.div
         aria-hidden="true"
         animate={{ scale: [1, 1.22, 1], opacity: [0.3, 0.55, 0.3] }}
@@ -171,7 +149,6 @@ function StandbyFeed({
         className="pointer-events-none absolute -bottom-8 -right-8 h-28 w-28 rounded-full bg-[#C2D198]/45 blur-2xl"
       />
 
-      {/* Sweeping Viewfinder Scanline */}
       <motion.div
         aria-hidden="true"
         animate={{ y: ["-100%", "340%"] }}
@@ -179,13 +156,11 @@ function StandbyFeed({
         className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-transparent via-[#756BAA]/15 to-transparent"
       />
 
-      {/* Viewfinder Corner Brackets */}
       <span className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 border-t-2 border-l-2 border-[#756BAA]/55 rounded-tl-xs" />
       <span className="pointer-events-none absolute top-2.5 right-2.5 h-3.5 w-3.5 border-t-2 border-r-2 border-[#756BAA]/55 rounded-tr-xs" />
       <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-3.5 w-3.5 border-b-2 border-l-2 border-[#608460]/55 rounded-bl-xs" />
       <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-3.5 w-3.5 border-b-2 border-r-2 border-[#608460]/55 rounded-br-xs" />
 
-      {/* Pulsing Lens Ring & Camera Icon */}
       <div className="relative flex items-center justify-center">
         <motion.span
           aria-hidden="true"
@@ -211,7 +186,6 @@ function StandbyFeed({
         Waiting for {stationId} camera feed…
       </p>
 
-      {/* Animated Signal Dots */}
       <div className="mt-2.5 inline-flex items-center gap-1">
         {[0, 1, 2].map((dot) => (
           <motion.span
@@ -234,7 +208,6 @@ function StandbyFeed({
 export default function HomePage() {
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   const { stage: skyStage } = useTimeTheme();
-  const [hasFrame, setHasFrame] = useState(false);
 
   const [dogHappyCount, setDogHappyCount] = useState(0);
   const [catTwitchCount, setCatTwitchCount] = useState(0);
@@ -506,15 +479,7 @@ export default function HomePage() {
             className="lg:col-span-5 flex lg:justify-end"
           >
             <div className="w-full max-w-sm">
-              {hasFrame ? (
-                <PublicCameraPreview stationId="station-01" />
-              ) : (
-                <StandbyFeed
-                  stationId="station-01"
-                  isDark={isDark}
-                  onReady={setHasFrame}
-                />
-              )}
+              <StandbyFeed stationId="station-01" isDark={isDark} />
             </div>
           </motion.div>
         </div>
