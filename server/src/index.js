@@ -12,10 +12,28 @@ const express_rate_limit_1 = require("express-rate-limit");
 const node_crypto_1 = __importDefault(require("node:crypto"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const pg_1 = require("pg");
+const blob_1 = require("@vercel/blob");
 const zod_1 = require("zod");
 const auth_js_1 = require("./auth.js");
-dotenv_1.default.config({ path: node_path_1.default.resolve(process.cwd(), "server/.env") });
-dotenv_1.default.config();
+const brevo_js_1 = require("./lib/brevo.js");
+dotenv_1.default.config({ path: node_path_1.default.resolve(__dirname, "../.env") });
+const pool = new pg_1.Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.NODE_ENV === "production" || process.env.DATABASE_URL?.includes("neon.tech")
+        ? { rejectUnauthorized: false }
+        : false,
+});
+try {
+    if (process.env.DATABASE_URL) {
+        console.log("[DB] Target host:", new URL(process.env.DATABASE_URL).hostname);
+    }
+    else {
+        console.warn("[DB] DATABASE_URL is missing or empty");
+    }
+}
+catch {
+    console.warn("[DB] DATABASE_URL is not a valid URL");
+}
 if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET?.trim()) {
     throw new Error("BETTER_AUTH_SECRET must be configured in production.");
 }
@@ -43,11 +61,6 @@ const apiLimiter = (0, express_rate_limit_1.rateLimit)({
     message: { error: "Too many requests. Please slow down and try again shortly." },
 });
 app.use("/api", apiLimiter);
-const pool = new pg_1.Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: process.env.NODE_ENV === "production" || process.env.DATABASE_URL?.includes("neon.tech")
-        ? { rejectUnauthorized: false } : false,
-});
 const stationIdSchema = zod_1.z.string().regex(/^[a-zA-Z0-9_-]+$/);
 const commandSchema = zod_1.z.object({
     type: zod_1.z.enum(["food", "water"]),
@@ -77,6 +90,7 @@ const reportCategorySchema = zod_1.z.enum([
 const createStudentReportSchema = zod_1.z.object({
     reporterName: zod_1.z.string().trim().max(120).optional(),
     contactInfo: zod_1.z.string().trim().max(160).optional(),
+    email: zod_1.z.string().trim().email().max(160).optional().or(zod_1.z.literal("")),
     category: reportCategorySchema,
     areaDetail: zod_1.z.string().trim().min(1).max(160),
     description: zod_1.z.string().trim().min(3).max(2000),
@@ -86,6 +100,7 @@ const updateStudentReportSchema = zod_1.z.object({
     severity: reportSeveritySchema.optional(),
     status: reportStatusSchema.optional(),
     archived: zod_1.z.boolean().optional(),
+    notifyReporter: zod_1.z.boolean().default(true),
 });
 const updateAdminProfileSchema = zod_1.z.object({
     name: zod_1.z.string().trim().min(1, "Name is required").max(120, "Name is too long"),
@@ -95,10 +110,12 @@ const changePasswordSchema = zod_1.z.object({
     newPassword: zod_1.z.string().min(8, "New password must be at least 8 characters").max(128),
 });
 const contributionTypeSchema = zod_1.z.enum(["supplies", "food", "water", "pledge"]);
-const pledgeStatusSchema = zod_1.z.enum(["pending", "received", "verified", "restocked"]);
+const pledgeStatusSchema = zod_1.z.enum(["pending", "accepted", "received", "verified", "restocked"]);
 const createContributionSchema = zod_1.z.object({
     contributorName: zod_1.z.string().trim().max(120).optional(),
     contributorContact: zod_1.z.string().trim().max(160).optional(),
+    email: zod_1.z.string().trim().email().max(160).optional().or(zod_1.z.literal("")),
+    facebookLink: zod_1.z.string().trim().max(300).optional(),
     orgOrCourse: zod_1.z.string().trim().max(120).optional(),
     contributionType: contributionTypeSchema.optional().default("supplies"),
     itemType: zod_1.z.string().trim().min(1).max(120).optional(),
@@ -106,6 +123,7 @@ const createContributionSchema = zod_1.z.object({
     quantityLabel: zod_1.z.string().trim().min(1).max(120).optional(),
     quantityKg: zod_1.z.number().nonnegative().max(10000).nullable().optional(),
     dropOffDate: zod_1.z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dropOffTime: zod_1.z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
     dropOffWindow: zod_1.z.string().trim().max(160).optional(),
     itemOrAmount: zod_1.z.string().trim().min(1).max(160).optional(),
     stationId: stationIdSchema.nullable().optional(),
@@ -117,6 +135,32 @@ const updateContributionSchema = zod_1.z.object({
     status: pledgeStatusSchema.optional(),
     published: zod_1.z.boolean().optional(),
 });
+const cameraBlobToken = process.env.BLOB_READ_WRITE_TOKEN_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
+async function fetchLatestCameraFrame(stationId) {
+    const { blobs } = await (0, blob_1.list)({
+        prefix: `cameras/${stationId}/latest.jpg`,
+        limit: 1,
+        ...(cameraBlobToken ? { token: cameraBlobToken } : {}),
+    });
+    const latest = blobs[0];
+    if (!latest?.url)
+        return null;
+    const res = await fetch(latest.url, { cache: "no-store" });
+    if (!res.ok)
+        return null;
+    return res.arrayBuffer();
+}
+function formatDropOffWindow(dateStr, timeStr, explicitWindow) {
+    const cleanWindow = explicitWindow?.trim();
+    const cleanTime = timeStr?.trim();
+    if (cleanTime) {
+        return `${dateStr} · ${cleanTime}`;
+    }
+    if (cleanWindow && cleanWindow !== dateStr) {
+        return cleanWindow;
+    }
+    return dateStr;
+}
 function asyncRoute(handler) {
     return (req, res, next) => handler(req, res).catch(next);
 }
@@ -327,6 +371,58 @@ app.post("/api/readings", asyncRoute(async (req, res) => {
     await Promise.all(alertsToCreate);
     res.status(201).json({ ok: true });
 }));
+// Device frame upload (uses station API key hash check in stations table)
+app.post("/api/stations/:id/camera/frame", express_1.default.raw({ type: "image/jpeg", limit: "2mb" }), requireStation, asyncRoute(async (req, res) => {
+    const stationId = res.locals.stationId;
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        res.status(400).json({ error: "Empty or invalid JPEG body" });
+        return;
+    }
+    const blob = await (0, blob_1.put)(`cameras/${stationId}/latest.jpg`, req.body, {
+        access: "public",
+        contentType: "image/jpeg",
+        allowOverwrite: true,
+        ...(cameraBlobToken ? { token: cameraBlobToken } : {}),
+    });
+    res.json({
+        ok: true,
+        stationId,
+        pathname: blob.pathname,
+        updatedAt: new Date().toISOString(),
+    });
+}));
+// Public throttled preview
+app.get("/api/stations/:id/camera/preview", validateStation, asyncRoute(async (req, res) => {
+    try {
+        const frame = await fetchLatestCameraFrame(String(req.params.id));
+        if (!frame) {
+            res.status(404).json({ error: "Preview unavailable" });
+            return;
+        }
+        res.setHeader("Content-Type", "image/jpeg");
+        res.setHeader("Cache-Control", "public, s-maxage=10, stale-while-revalidate=5");
+        res.send(Buffer.from(frame));
+    }
+    catch {
+        res.status(404).json({ error: "Preview offline" });
+    }
+}));
+// Admin full live feed
+app.get("/api/stations/:id/camera/admin", auth_js_1.requireAdmin, validateStation, asyncRoute(async (req, res) => {
+    try {
+        const frame = await fetchLatestCameraFrame(String(req.params.id));
+        if (!frame) {
+            res.status(404).json({ error: "Camera offline" });
+            return;
+        }
+        res.setHeader("Content-Type", "image/jpeg");
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        res.send(Buffer.from(frame));
+    }
+    catch {
+        res.status(404).json({ error: "Camera offline" });
+    }
+}));
 app.post("/api/reports", asyncRoute(async (req, res) => {
     const parsed = createStudentReportSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -343,17 +439,19 @@ app.post("/api/reports", asyncRoute(async (req, res) => {
     }
     const reporterName = parsed.data.reporterName?.trim() || "Anonymous Supporter";
     const contactInfo = parsed.data.contactInfo?.trim() || null;
+    const email = parsed.data.email?.trim().toLowerCase() || null;
     const severity = defaultSeverityForCategory(parsed.data.category);
     const ticketCode = `RPT-${node_crypto_1.default.randomInt(1000, 10000)}`;
     const inserted = await pool.query(`INSERT INTO student_reports
-      (ticket_code, station_id, reporter_name, contact_info, category, area_detail, severity, status, description)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8)
+      (ticket_code, station_id, reporter_name, contact_info, email, category, area_detail, severity, status, description)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9)
      RETURNING
        id,
        ticket_code AS "ticketCode",
        station_id AS "stationId",
        reporter_name AS "reporterName",
        contact_info AS "contactInfo",
+       email,
        category,
        area_detail AS "areaDetail",
        severity,
@@ -364,12 +462,14 @@ app.post("/api/reports", asyncRoute(async (req, res) => {
        archived_by AS "archivedBy",
        resolved_at AS "resolvedAt",
        resolved_by AS "resolvedBy",
+       resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt",
        updated_at AS "updatedAt"`, [
         ticketCode,
         stationId,
         reporterName,
         contactInfo,
+        email,
         parsed.data.category,
         parsed.data.areaDetail,
         severity,
@@ -394,20 +494,24 @@ app.post("/api/contributions", asyncRoute(async (req, res) => {
         }
     }
     const contributorName = parsed.data.contributorName?.trim() || "Anonymous Supporter";
-    const contributorContact = parsed.data.contributorContact?.trim() || null;
+    const contributorContact = parsed.data.contributorContact?.trim() || parsed.data.facebookLink?.trim() || null;
+    const email = parsed.data.email?.trim().toLowerCase() || null;
     const orgOrCourse = parsed.data.orgOrCourse?.trim() || "Campus Supporter";
     const itemType = parsed.data.itemType?.trim() || "Dry Cat Kibble";
     const brandName = parsed.data.brandName?.trim() || "Campus Station Supply";
     const quantityLabel = (parsed.data.quantityLabel || parsed.data.itemOrAmount || "").trim();
+    const itemOrAmount = (parsed.data.itemOrAmount?.trim() ||
+        ([itemType, quantityLabel].filter(Boolean).join(" · ") || quantityLabel)).trim();
     const dropOffDate = parsed.data.dropOffDate || new Date().toISOString().slice(0, 10);
-    const dropOffWindow = parsed.data.dropOffWindow?.trim() || dropOffDate;
+    const dropOffWindow = formatDropOffWindow(dropOffDate, parsed.data.dropOffTime, parsed.data.dropOffWindow);
     const notes = parsed.data.notes?.trim() || null;
     const inserted = await pool.query(`INSERT INTO contributions
-      (contributor_name, contributor_contact, org_or_course, contribution_type, item_type, brand_name, quantity_label, quantity_kg, drop_off_date, drop_off_window, station_id, notes, status, published)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, 'pending', false)
+      (contributor_name, contributor_contact, email, org_or_course, contribution_type, item_type, brand_name, quantity_label, quantity_kg, drop_off_date, drop_off_window, station_id, notes, item_or_amount, status, published)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, 'pending', false)
      RETURNING
        id,
        contributor_name AS "contributorName",
+       email,
        org_or_course AS "orgOrCourse",
        contribution_type AS "contributionType",
        item_type AS "itemType",
@@ -418,14 +522,17 @@ app.post("/api/contributions", asyncRoute(async (req, res) => {
        drop_off_window AS "dropOffWindow",
        station_id AS "stationId",
        notes,
+       item_or_amount AS "itemOrAmount",
        status,
        published,
        published_at AS "publishedAt",
        verified_by AS "verifiedBy",
        verified_at AS "verifiedAt",
+       resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt"`, [
         contributorName,
         contributorContact,
+        email,
         orgOrCourse,
         parsed.data.contributionType,
         itemType,
@@ -436,6 +543,7 @@ app.post("/api/contributions", asyncRoute(async (req, res) => {
         dropOffWindow,
         stationId,
         notes,
+        itemOrAmount,
     ]);
     res.status(201).json(inserted.rows[0]);
 }));
@@ -472,6 +580,7 @@ app.get("/api/admin/contributions", auth_js_1.requireAdmin, asyncRoute(async (re
        id,
        contributor_name AS "contributorName",
        contributor_contact AS "contributorContact",
+       email,
        org_or_course AS "orgOrCourse",
        contribution_type AS "contributionType",
        item_type AS "itemType",
@@ -487,6 +596,8 @@ app.get("/api/admin/contributions", auth_js_1.requireAdmin, asyncRoute(async (re
        published_at AS "publishedAt",
        verified_by AS "verifiedBy",
        verified_at AS "verifiedAt",
+       accepted_emailed_at AS "acceptedEmailedAt",
+       resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt"
      FROM contributions
      WHERE ($1::text IS NULL OR status = $1)
@@ -531,6 +642,7 @@ app.patch("/api/admin/contributions/:id", auth_js_1.requireAdmin, asyncRoute(asy
        id,
        contributor_name AS "contributorName",
        contributor_contact AS "contributorContact",
+       email,
        org_or_course AS "orgOrCourse",
        contribution_type AS "contributionType",
        item_type AS "itemType",
@@ -541,21 +653,73 @@ app.patch("/api/admin/contributions/:id", auth_js_1.requireAdmin, asyncRoute(asy
        drop_off_window AS "dropOffWindow",
        station_id AS "stationId",
        notes,
+       item_or_amount AS "itemOrAmount",
        status,
        published,
        published_at AS "publishedAt",
        verified_by AS "verifiedBy",
        verified_at AS "verifiedAt",
+       accepted_emailed_at AS "acceptedEmailedAt",
+       resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt"`, [nextStatus, nextPublished, adminEmail, contributionId.data]);
     if (!updated.rowCount) {
         res.status(404).json({ error: "Contribution not found" });
         return;
     }
-    await audit(adminEmail, "contribution.update", updated.rows[0].stationId ?? null, {
+    const row = updated.rows[0];
+    const recipientEmail = (0, brevo_js_1.extractRecipientEmail)(row.email, row.contributorContact);
+    if (nextStatus === "accepted" && recipientEmail && !row.acceptedEmailedAt) {
+        try {
+            const sent = await (0, brevo_js_1.sendBrevoEmail)({
+                toEmail: recipientEmail,
+                toName: row.contributorName !== "Anonymous Supporter" ? row.contributorName : undefined,
+                subject: "Stray Safe Update: Your Donation Pledge Has Been Accepted",
+                htmlContent: `
+          <p>Hi ${row.contributorName || "there"},</p>
+          <p>Your donation pledge has been accepted. You may now drop off your contribution at the planned time.</p>
+          <p>Scheduled drop-off: <strong>${row.dropOffWindow}</strong></p>
+          <p>— Stray Safe Team</p>
+        `,
+                textContent: `Hi ${row.contributorName || "there"},\n\nYour donation pledge has been accepted. You may now drop off your contribution at the planned time.\nScheduled drop-off: ${row.dropOffWindow}\n\n— Stray Safe Team`,
+            });
+            if (sent) {
+                await pool.query("UPDATE contributions SET accepted_emailed_at = now() WHERE id = $1", [contributionId.data]);
+                row.acceptedEmailedAt = new Date().toISOString();
+            }
+        }
+        catch (err) {
+            console.error("[Brevo] Error sending pledge acceptance email:", err);
+        }
+    }
+    const isFulfilled = nextStatus !== null && ["received", "verified", "restocked"].includes(nextStatus);
+    if (isFulfilled && recipientEmail && !row.resolvedEmailedAt) {
+        try {
+            const sent = await (0, brevo_js_1.sendBrevoEmail)({
+                toEmail: recipientEmail,
+                toName: row.contributorName !== "Anonymous Supporter" ? row.contributorName : undefined,
+                subject: `Stray Safe Update: Your Contribution (${row.itemOrAmount}) Is Marked ${nextStatus}`,
+                htmlContent: `
+          <p>Hi ${row.contributorName || "there"},</p>
+          <p>Thank you so much for supporting Stray Safe!</p>
+          <p>Your contribution (<strong>${row.itemOrAmount}</strong>) has been updated to <strong>${nextStatus}</strong>.</p>
+          <p>— Stray Safe Team</p>
+        `,
+                textContent: `Hi ${row.contributorName || "there"},\n\nThank you for supporting Stray Safe! Your contribution (${row.itemOrAmount}) has been updated to ${nextStatus}.\n\n— Stray Safe Team`,
+            });
+            if (sent) {
+                await pool.query("UPDATE contributions SET resolved_emailed_at = now() WHERE id = $1", [contributionId.data]);
+                row.resolvedEmailedAt = new Date().toISOString();
+            }
+        }
+        catch (err) {
+            console.error("[Brevo] Error sending contribution update email:", err);
+        }
+    }
+    await audit(adminEmail, "contribution.update", row.stationId ?? null, {
         contributionId: contributionId.data,
         updates: parsed.data,
     });
-    res.json(updated.rows[0]);
+    res.json(row);
 }));
 app.get("/api/stations", asyncRoute(async (_req, res) => {
     const result = await pool.query("SELECT id, name, location, created_at AS \"createdAt\" FROM stations ORDER BY name");
@@ -728,6 +892,7 @@ app.get("/api/admin/reports", auth_js_1.requireAdmin, asyncRoute(async (req, res
        station_id AS "stationId",
        reporter_name AS "reporterName",
        contact_info AS "contactInfo",
+       email,
        category,
        area_detail AS "areaDetail",
        severity,
@@ -738,6 +903,7 @@ app.get("/api/admin/reports", auth_js_1.requireAdmin, asyncRoute(async (req, res
        archived_by AS "archivedBy",
        resolved_at AS "resolvedAt",
        resolved_by AS "resolvedBy",
+       resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt",
        updated_at AS "updatedAt"
      FROM student_reports
@@ -793,6 +959,7 @@ app.patch("/api/admin/reports/:id", auth_js_1.requireAdmin, asyncRoute(async (re
        station_id AS "stationId",
        reporter_name AS "reporterName",
        contact_info AS "contactInfo",
+       email,
        category,
        area_detail AS "areaDetail",
        severity,
@@ -803,6 +970,7 @@ app.patch("/api/admin/reports/:id", auth_js_1.requireAdmin, asyncRoute(async (re
        archived_by AS "archivedBy",
        resolved_at AS "resolvedAt",
        resolved_by AS "resolvedBy",
+       resolved_emailed_at AS "resolvedEmailedAt",
        created_at AS "createdAt",
        updated_at AS "updatedAt"`, [
         parsed.data.severity ?? null,
@@ -815,11 +983,39 @@ app.patch("/api/admin/reports/:id", auth_js_1.requireAdmin, asyncRoute(async (re
         res.status(404).json({ error: "Report not found" });
         return;
     }
-    await audit(adminEmail, "student_report.update", updated.rows[0].stationId ?? null, {
+    const row = updated.rows[0];
+    const recipientEmail = (0, brevo_js_1.extractRecipientEmail)(row.email, row.contactInfo);
+    if (parsed.data.status === "resolved" &&
+        parsed.data.notifyReporter &&
+        recipientEmail &&
+        !row.resolvedEmailedAt) {
+        try {
+            const sent = await (0, brevo_js_1.sendBrevoEmail)({
+                toEmail: recipientEmail,
+                toName: row.reporterName !== "Anonymous Supporter" ? row.reporterName : undefined,
+                subject: `Stray Safe Update: Report ${row.ticketCode} Marked as Resolved`,
+                htmlContent: `
+          <p>Hi ${row.reporterName || "there"},</p>
+          <p>Thank you for submitting a report for Stray Safe.</p>
+          <p>Your report (<strong>${row.ticketCode}</strong> — ${row.category} at <strong>${row.areaDetail}</strong>) has been marked as <strong>Resolved</strong>.</p>
+          <p>— Stray Safe Team</p>
+        `,
+                textContent: `Hi ${row.reporterName || "there"},\n\nYour report (${row.ticketCode} - ${row.category} at ${row.areaDetail}) has been marked as Resolved.\n\n— Stray Safe Team`,
+            });
+            if (sent) {
+                await pool.query("UPDATE student_reports SET resolved_emailed_at = now() WHERE id = $1", [reportId.data]);
+                row.resolvedEmailedAt = new Date().toISOString();
+            }
+        }
+        catch (err) {
+            console.error("[Brevo] Error sending report resolution email:", err);
+        }
+    }
+    await audit(adminEmail, "student_report.update", row.stationId ?? null, {
         reportId: reportId.data,
         updates: parsed.data,
     });
-    res.json(updated.rows[0]);
+    res.json(row);
 }));
 app.post("/api/admin/stations/:id/commands", auth_js_1.requireAdmin, validateStation, asyncRoute(async (req, res) => {
     const parsed = commandSchema.safeParse(req.body);
