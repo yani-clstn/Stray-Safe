@@ -12,6 +12,7 @@ const links = [
   { label: "Features", href: "/features" },
   { label: "How It Works", href: "/how-it-works" },
   { label: "Dashboard", href: "/dashboard" },
+  { label: "Live Feed", href: "/dashboard/overview", live: true },
   { label: "Donate", href: "/donate" },
 ];
 
@@ -58,16 +59,22 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-4 md:flex lg:gap-8">
+        <nav aria-label="Main navigation" className="hidden items-center gap-4 lg:flex lg:gap-8">
           {(isDevelopersPage ? links.filter(({ href }) => href !== "/") : links).map(
-            ({ label, href }) => (
+            ({ label, href, live }) => (
               <Link
                 key={href}
                 href={href}
                 onClick={() => setMoreOpen(false)}
-                className={linkClass(href)}
+                className={`${linkClass(href)} inline-flex items-center gap-1.5 whitespace-nowrap`}
               >
-                {label}
+                {live && (
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
+                  />
+                )}
+                <span>{label}</span>
               </Link>
             )
           )}
@@ -107,7 +114,7 @@ export default function Navbar() {
         </nav>
 
         {/* Mobile Menu Button */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
             aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
@@ -122,7 +129,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer Menu */}
       <div
-        className={`overflow-hidden border-t border-[#756BAA]/15 bg-[#FFFFEA]/95 transition-[max-height,opacity] duration-200 md:hidden ${
+        className={`overflow-hidden border-t border-[#756BAA]/15 bg-[#FFFFEA]/95 transition-[max-height,opacity] duration-200 lg:hidden ${
           mobileOpen ? "max-h-[560px] opacity-100" : "max-h-0 opacity-0"
         }`}
       >
@@ -130,14 +137,23 @@ export default function Navbar() {
           aria-label="Mobile navigation"
           className="mx-auto grid max-w-7xl grid-cols-2 gap-1.5 px-6 py-4"
         >
-          {links.map(({ label, href }) => (
+          {links.map(({ label, href, live }) => (
             <Link
               key={href}
               href={href}
-              className={linkClass(href)}
-              onClick={() => setMobileOpen(false)}
+              className={`${linkClass(href)} inline-flex items-center gap-1.5`}
+              onClick={() => {
+                setMobileOpen(false);
+                setMoreOpen(false);
+              }}
             >
-              {label}
+              {live && (
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
+                />
+              )}
+              <span>{label}</span>
             </Link>
           ))}
           <p className="col-span-2 px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#4F5E4F]">
@@ -148,7 +164,10 @@ export default function Navbar() {
               key={href}
               href={href}
               className={linkClass(href)}
-              onClick={() => setMobileOpen(false)}
+              onClick={() => {
+                setMobileOpen(false);
+                setMoreOpen(false);
+              }}
             >
               {label}
             </Link>

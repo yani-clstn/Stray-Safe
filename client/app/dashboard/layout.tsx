@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Menu,
+  X,
   LayoutDashboard,
   HeartHandshake,
   History,
@@ -25,23 +26,49 @@ export default function PublicDashboardLayout({
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex bg-stray-canvas text-[#243024]">
+    <div className="min-h-screen flex">
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close dashboard navigation"
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-x-0 bottom-0 top-[72px] z-40 bg-[#243024]/40 lg:hidden"
+        />
+      )}
+
       {/* Left Lavender-to-Ivory Gradient Sidebar */}
       <aside
-        className={`${
-          collapsed ? "w-20" : "w-64"
-        } shrink-0 bg-gradient-to-b from-[#756BAA]/85 via-[#C0AAEA]/65 to-[#FFFFEA]/95 backdrop-blur-md border-r border-[#756BAA]/15 text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
+        id="public-dashboard-sidebar"
+        className={`fixed left-0 top-[72px] bottom-0 z-50 w-64 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        } ${
+          collapsed ? "lg:w-20" : "lg:w-64"
+        } lg:sticky lg:top-[72px] lg:z-auto lg:h-[calc(100vh-72px)] lg:shrink-0 lg:translate-x-0 backdrop-blur-md border-r border-[#756BAA]/15 text-[#FFFFEA] flex flex-col transition-all duration-200 select-none`}
+        style={{
+          backgroundImage:
+            "linear-gradient(to bottom, var(--time-sidebar-start), var(--time-sidebar-mid), var(--time-sidebar-end))",
+        }}
       >
-        <div className={`flex ${collapsed ? "justify-center" : "justify-end"} p-5 mb-2`}>
+        <div className={`flex ${collapsed ? "lg:justify-center" : "justify-end"} p-5 mb-2`}>
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label="Toggle sidebar"
-            className="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer"
+            aria-expanded={!collapsed}
+            className="hidden lg:block p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer"
           >
             <Menu className="w-6 h-6 text-[#FFFFEA]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close dashboard navigation"
+            className="lg:hidden p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer"
+          >
+            <X className="w-6 h-6 text-[#FFFFEA]" />
           </button>
         </div>
 
@@ -57,8 +84,11 @@ export default function PublicDashboardLayout({
                 key={item.href}
                 href={item.href}
                 title={collapsed ? item.label : undefined}
+                onClick={() => setMobileOpen(false)}
                 className={`relative flex items-center ${
-                  collapsed ? "justify-center px-0" : "gap-3.5 px-6"
+                  collapsed
+                    ? "gap-3.5 px-6 lg:justify-center lg:gap-0 lg:px-0"
+                    : "gap-3.5 px-6"
                 } py-3.5 text-sm font-bold transition ${
                   isActive
                     ? "bg-white/25 text-[#FFFFEA] shadow-2xs"
@@ -69,7 +99,7 @@ export default function PublicDashboardLayout({
                   <span className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#C2D198] rounded-r" />
                 )}
                 <Icon className="w-5 h-5 shrink-0 stroke-[2]" />
-                {!collapsed && <span>{item.label}</span>}
+                <span className={collapsed ? "lg:hidden" : undefined}>{item.label}</span>
               </Link>
             );
           })}
@@ -77,7 +107,17 @@ export default function PublicDashboardLayout({
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 p-6 md:p-8 max-w-6xl w-full mx-auto">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+        <button
+          type="button"
+          aria-controls="public-dashboard-sidebar"
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen(true)}
+          className="mb-4 inline-flex items-center gap-2 rounded-xl border border-[#756BAA]/20 bg-white/90 px-3 py-2 text-sm font-semibold text-[#756BAA] shadow-sm lg:hidden"
+        >
+          <Menu className="h-4 w-4" />
+          Dashboard menu
+        </button>
         {children}
       </main>
     </div>

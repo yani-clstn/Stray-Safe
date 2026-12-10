@@ -50,21 +50,21 @@ const HIGHLIGHTS = [
 const STEPS = [
   {
     number: "01",
-    title: "PLEDGE YOUR DONATION",
+    title: "Pledge your donation",
     description:
       "Fill out our quick in-kind donation form specifying your dry cat kibble or clean drinking water contributions.",
     side: "right" as const,
   },
   {
     number: "02",
-    title: "DROP OFF",
+    title: "Drop off",
     description:
       "Bring your pledged items to the station at Cavite State University - Imus City Campus for Stray Safe team verification.",
     side: "left" as const,
   },
   {
     number: "03",
-    title: "LIVE TRACKING",
+    title: "Live tracking",
     description:
       "Once verified, volunteers restock the hopper and reservoir, logging updates into our live telemetry dashboard and recent pledges!",
     side: "right" as const,
@@ -74,27 +74,22 @@ const STEPS = [
 export default function HowItWorksPage() {
   return (
     <div
-      className={`${greatVibes.variable} ${syne.variable} min-h-screen flex flex-col bg-[#FFFFEA] text-[#243024]`}
+      className={`${greatVibes.variable} ${syne.variable} min-h-screen flex flex-col`}
     >
       {/* Topmost Section: Centered Header + 4 Care Cards */}
       <section className="relative overflow-hidden border-b border-[#756BAA]/15 px-6 sm:px-10 py-14 sm:py-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#FFFFEA] via-[#FFFFEA]/90 to-[#C2D198]/30"
-        />
-
         <div className="relative z-10 mx-auto max-w-6xl space-y-10">
           <div className="mx-auto max-w-2xl text-center space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#756BAA]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--time-accent)]">
               How We Deliver Care
             </p>
-            <h1 className="mt-6 sm:mt-7 font-[family-name:var(--font-syne)] text-3xl sm:text-4xl font-bold text-[#608460]">
+            <h1 className="ss-page-title mt-3 text-3xl sm:text-4xl text-[var(--time-secondary)]">
               Built for{" "}
-              <span className="mt-7 sm:mt-7 font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA]">
+              <span className="ss-page-script ml-1 font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl text-[var(--time-accent)]">
                 Compassion &amp; Clarity
               </span>
             </h1>
-            <p className="mx-auto max-w-lg text-xs sm:text-sm text-[#4F5E4F]">
+            <p className="mx-auto max-w-lg text-xs leading-relaxed text-[var(--time-muted)] sm:text-sm">
               Smart hardware meets student generosity so campus strays never go unnoticed.
             </p>
           </div>
@@ -105,7 +100,7 @@ export default function HowItWorksPage() {
               return (
                 <article
                   key={item.title}
-                  className="group rounded-3xl border border-[#756BAA]/20 bg-white/95 p-5 shadow-xs hover:border-[#756BAA]/50 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4"
+                  className="ss-time-card group rounded-3xl border border-[#756BAA]/20 bg-white/95 p-5 shadow-xs hover:border-[#756BAA]/50 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -133,11 +128,6 @@ export default function HowItWorksPage() {
 
       {/* Vertical Timeline Section: 01 - 02 - 03 */}
       <section className="relative flex-1 overflow-hidden px-4 sm:px-8 pt-20 sm:pt-28 pb-20 sm:pb-24">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#FFFFEA] via-[#C0AAEA]/15 to-[#C2D198]/25"
-        />
-
         <div className="relative z-10 mx-auto max-w-5xl">
           {/* Center Vertical Spine (Desktop) / Left Spine (Mobile) */}
           <div
@@ -170,21 +160,21 @@ export default function HowItWorksPage() {
                       <div className="relative inline-block max-w-sm">
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none select-none font-[family-name:var(--font-syne)] text-7xl sm:text-8xl font-extrabold leading-none text-[#C0AAEA]/35 absolute -top-6 -left-4"
+                          className="pointer-events-none select-none font-[family-name:var(--font-syne)] text-7xl sm:text-8xl font-extrabold leading-none text-[var(--time-soft-accent)] absolute -top-8 -left-4"
                         >
                           {step.number}
                         </span>
 
                         <div className="relative z-10 space-y-2">
                           <div className="flex items-baseline gap-2.5">
-                            <span className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-extrabold text-[#756BAA]">
+                            <span className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-extrabold text-[var(--time-accent)]">
                               {step.number}
                             </span>
-                            <h3 className="font-[family-name:var(--font-syne)] text-sm sm:text-base font-extrabold tracking-wide text-[#243024] uppercase">
+                            <h3 className="font-[family-name:var(--font-syne)] text-sm sm:text-base font-bold tracking-tight text-[var(--time-text)]">
                               {step.title}
                             </h3>
                           </div>
-                          <p className="text-xs sm:text-sm leading-relaxed text-[#4F5E4F]">
+                          <p className="text-xs sm:text-sm leading-relaxed text-[var(--time-muted)]">
                             {step.description}
                           </p>
                         </div>
@@ -201,21 +191,21 @@ export default function HowItWorksPage() {
                     <div className="relative inline-block max-w-sm">
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none select-none font-[family-name:var(--font-syne)] text-7xl sm:text-8xl font-extrabold leading-none text-[#C2D198]/45 absolute -top-6 -right-4 md:-right-8"
+                        className="pointer-events-none select-none font-[family-name:var(--font-syne)] text-7xl sm:text-8xl font-extrabold leading-none text-[var(--time-soft-secondary)] absolute -top-8 -right-4 md:-right-8"
                       >
                         {step.number}
                       </span>
 
                       <div className="relative z-10 space-y-2">
                         <div className="flex items-baseline gap-2.5">
-                          <span className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-extrabold text-[#756BAA]">
+                          <span className="font-[family-name:var(--font-syne)] text-xl sm:text-2xl font-extrabold text-[var(--time-accent)]">
                             {step.number}
                           </span>
-                          <h3 className="font-[family-name:var(--font-syne)] text-sm sm:text-base font-extrabold tracking-wide text-[#243024] uppercase">
+                          <h3 className="font-[family-name:var(--font-syne)] text-sm sm:text-base font-bold tracking-tight text-[var(--time-text)]">
                             {step.title}
                           </h3>
                         </div>
-                        <p className="text-xs sm:text-sm leading-relaxed text-[#4F5E4F]">
+                        <p className="text-xs sm:text-sm leading-relaxed text-[var(--time-muted)]">
                           {step.description}
                         </p>
                       </div>

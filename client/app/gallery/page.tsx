@@ -68,23 +68,23 @@ export default function GalleryPage() {
   const duplicatedPolaroids = [...STRAY_POLAROIDS, ...STRAY_POLAROIDS];
 
   return (
-    <section className="relative min-h-[85vh] w-full overflow-hidden bg-[#FFFFEA] py-12 md:py-16">
+    <section className="relative min-h-[85vh] w-full overflow-hidden py-12 md:py-16">
       {/* Brand Radial Wisteria/Sage Center Glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(circle at 50% 45%, rgba(192, 170, 234, 0.5) 0%, rgba(194, 209, 152, 0.35) 40%, rgba(255, 255, 234, 0.95) 75%, #FFFFEA 100%)",
+            "radial-gradient(circle at 50% 45%, var(--time-glow-one) 0%, var(--time-glow-two) 40%, transparent 75%)",
         }}
       />
 
       {/* Header Section */}
       <div className="relative z-10 mx-auto max-w-3xl px-4 text-center">
-        <h1 className={`${headingFont.className} flex flex-wrap items-baseline justify-center gap-x-3 text-3xl font-semibold tracking-[-0.035em] text-[#243024] sm:text-4xl md:text-5xl`}>
+        <h1         className={`${headingFont.className} ss-page-title flex flex-wrap items-baseline justify-center gap-x-3 text-3xl text-[var(--time-text)] sm:text-4xl md:text-5xl`}>
           <span>Campus Stray</span>
           <span
-            className="text-4xl font-normal not-italic tracking-normal text-[#756BAA] sm:text-4xl md:text-6xl"
+            className="ss-page-script text-4xl text-[var(--time-accent)] sm:text-4xl md:text-6xl"
             style={{
               fontFamily: "var(--font-script), cursive",
             }}
@@ -93,7 +93,7 @@ export default function GalleryPage() {
           </span>
         </h1>
 
-        <p className="mx-auto mt-2.5 max-w-xl text-xs font-medium leading-relaxed text-[#4F5E4F] sm:text-sm">
+        <p className="mx-auto mt-2.5 max-w-xl text-xs font-medium leading-relaxed text-[var(--time-muted)] sm:text-sm">
           Meet the furry residents cared for by our automated feeding stations and generous student
           donors. Every kibble pledge keeps them healthy, fed, and safe.
         </p>
@@ -126,7 +126,7 @@ export default function GalleryPage() {
               </div>
 
               {/* Polaroid Card */}
-              <div className="relative w-44 rounded-[2px] border border-[#C0AAEA]/30 bg-white p-2.5 pb-7 shadow-[0_12px_28px_rgba(36,48,36,0.1)] transition-shadow duration-300 group-hover:shadow-[0_18px_36px_rgba(36,48,36,0.18)] sm:w-40 xl:w-44">
+              <div className="ss-time-card relative w-44 rounded-[2px] border border-[#C0AAEA]/30 bg-white p-2.5 pb-7 shadow-[0_12px_28px_rgba(36,48,36,0.1)] transition-shadow duration-300 group-hover:shadow-[0_18px_36px_rgba(36,48,36,0.18)] sm:w-40 xl:w-44">
                 <div className="relative aspect-square w-full overflow-hidden border border-[#C0AAEA]/20 bg-gradient-to-b from-[#C0AAEA]/30 to-transparent">
                   <Image
                     src={cat.image}

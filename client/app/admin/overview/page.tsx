@@ -9,6 +9,12 @@ import {
   Sun,
   Bell,
 } from "lucide-react";
+import { Area, AreaChart } from "@/components/charts/area-chart";
+import { Grid } from "@/components/charts/grid";
+import { ChartTooltip } from "@/components/charts/tooltip";
+import { XAxis } from "@/components/charts/x-axis";
+import { YAxis } from "@/components/charts/y-axis";
+import { AdminCameraFeed } from "@/components/AdminCameraFeed";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 const STORAGE_KEY = "straysafe_admin_prefs";
@@ -159,15 +165,11 @@ export default function AdminOverviewPage() {
     trend.length >= 7
       ? trend.slice(-7).map((t) => Math.max(200, t.foodLevel * 18))
       : [1220, 1120, 1480, 1360, 1510, 1240, 1620];
-
-  const maxVal = 2000;
-  const svgPoints = chartValues
-    .map((v, i) => {
-      const x = 35 + i * 52;
-      const y = 145 - (Math.min(v, maxVal) / maxVal) * 125;
-      return `${x},${y}`;
-    })
-    .join(" ");
+  const chartData = days.map((day, index) => ({
+    date: new Date(Date.UTC(2025, 0, 5 + index)),
+    day,
+    amount: chartValues[index] ?? 0,
+  }));
 
   return (
     <div className="space-y-6">
@@ -329,51 +331,40 @@ export default function AdminOverviewPage() {
           </div>
 
           <div className="mt-4 bg-[#fafafa] rounded-2xl p-4">
-            <svg viewBox="0 0 380 175" className="w-full h-48 overflow-visible">
-              {/* Y-axis labels */}
-              {[2000, 1500, 1000, 500, 0].map((label, idx) => (
-                <text
-                  key={label}
-                  x="0"
-                  y={22 + idx * 35}
-                  className="fill-gray-500 text-[9px]"
-                >
-                  {label}
-                </text>
-              ))}
-
-              {/* Area gradient */}
-              <defs>
-                <linearGradient id="foodArea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2bb673" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#2bb673" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              <polygon
-                points={`35,145 ${svgPoints} 347,145`}
-                fill="url(#foodArea)"
+            <AreaChart
+              data={chartData}
+              aspectRatio="2.15 / 1"
+              margin={{ top: 12, right: 16, bottom: 40, left: 52 }}
+              status={loading ? "loading" : "ready"}
+              loadingLabel="Loading food trend"
+            >
+              <Grid
+                horizontal
+                fadeHorizontal={false}
+                stroke="#e5e7eb"
+                strokeDasharray="0"
+                strokeOpacity={0.7}
               />
-              <polyline
-                fill="none"
+              <Area
+                dataKey="amount"
+                fill="#2bb673"
+                fillOpacity={0.28}
                 stroke="#2bb673"
-                strokeWidth="2.2"
-                points={svgPoints}
+                strokeWidth={2.2}
               />
-
-              {/* X-axis days */}
-              {days.map((day, idx) => (
-                <text
-                  key={day}
-                  x={35 + idx * 52}
-                  y="168"
-                  textAnchor="middle"
-                  className="fill-gray-600 text-[10px]"
-                >
-                  {day}
-                </text>
-              ))}
-            </svg>
+              <YAxis
+                numTicks={5}
+                formatValue={(value) => Math.round(value).toString()}
+              />
+              <XAxis
+                labels={chartData.map(({ day }) => day)}
+                numTicks={7}
+                hoverEffect="none"
+              />
+              <ChartTooltip
+                datePill={({ point }) => String(point.day ?? "")}
+              />
+            </AreaChart>
           </div>
         </div>
 
@@ -426,6 +417,12 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       </div>
+
+      {/* Row 4: Admin Live Camera Feed */}
+      <AdminCameraFeed
+        stationId={station?.id ?? "station-02"}
+        refreshIntervalMs={2000}
+      />
     </div>
   );
 }

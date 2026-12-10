@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { Great_Vibes, Syne } from "next/font/google";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
@@ -13,6 +13,7 @@ import {
   Sparkles,
   PawPrint,
 } from "lucide-react";
+import { useTimeTheme } from "@/components/TimeThemeProvider";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -65,86 +66,8 @@ const CARE_PILLARS: CarePillar[] = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-type SkyStage = "sunrise" | "midday" | "sunset" | "night";
-
-const ABOUT_SKY_STAGES = {
-  sunrise: {
-    skyTop: "#E8DDFB",
-    skyMid: "#FFF4E4",
-    skyBottom: "#FFFFEA",
-    accent: "#756BAA",
-    secondary: "#608460",
-    text: "#243024",
-    mutedText: "#4F5E4F",
-    card: "rgba(255,255,255,0.90)",
-    border: "rgba(117,107,170,0.20)",
-    glowOne: "rgba(192,170,234,0.34)",
-    glowTwo: "rgba(194,209,152,0.38)",
-  },
-  midday: {
-    skyTop: "#D9ECFA",
-    skyMid: "#FFFFEA",
-    skyBottom: "#EBF4DF",
-    accent: "#608460",
-    secondary: "#756BAA",
-    text: "#243024",
-    mutedText: "#4F5E4F",
-    card: "rgba(255,255,255,0.92)",
-    border: "rgba(96,132,96,0.25)",
-    glowOne: "rgba(217,236,250,0.55)",
-    glowTwo: "rgba(194,209,152,0.45)",
-  },
-  sunset: {
-    skyTop: "#8B7BC4",
-    skyMid: "#E6C7DF",
-    skyBottom: "#FFE8CC",
-    accent: "#756BAA",
-    secondary: "#608460",
-    text: "#243024",
-    mutedText: "#4F5E4F",
-    card: "rgba(255,255,255,0.86)",
-    border: "rgba(117,107,170,0.30)",
-    glowOne: "rgba(238,155,114,0.35)",
-    glowTwo: "rgba(192,170,234,0.35)",
-  },
-  night: {
-    skyTop: "#241F3D",
-    skyMid: "#3E3566",
-    skyBottom: "#2A3B33",
-    accent: "#C0AAEA",
-    secondary: "#C2D198",
-    text: "#FFFFEA",
-    mutedText: "#E3DDF2",
-    card: "rgba(255,255,255,0.10)",
-    border: "rgba(255,255,255,0.18)",
-    glowOne: "rgba(117,107,170,0.30)",
-    glowTwo: "rgba(96,132,96,0.22)",
-  },
-};
-
-function getAboutSkyStage(date: Date): SkyStage {
-  const hour = date.getHours();
-
-  if (hour >= 5 && hour < 11) return "sunrise";
-  if (hour >= 11 && hour < 17) return "midday";
-  if (hour >= 17 && hour < 19) return "sunset";
-
-  return "night";
-}
-
 export default function AboutPage() {
-  const [currentTime, setCurrentTime] = useState(() => new Date());
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const skyStage = getAboutSkyStage(currentTime);
-  const sky = ABOUT_SKY_STAGES[skyStage];
+  const { stage: skyStage, palette: sky } = useTimeTheme();
 
   const isNight = skyStage === "night";
 
@@ -271,12 +194,12 @@ export default function AboutPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
               style={{ color: sky.text }}
-              className="font-[family-name:var(--font-syne)] text-3xl sm:text-5xl font-extrabold tracking-tight transition-colors duration-700"
+              className="ss-page-title font-[family-name:var(--font-syne)] text-3xl sm:text-5xl transition-colors duration-700"
             >
               Our Care,{" "}
               <span
                 style={{ color: sky.accent }}
-                className="font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl font-normal transition-colors duration-700"
+                className="ss-page-script font-[family-name:var(--font-great-vibes)] text-5xl sm:text-6xl transition-colors duration-700"
               >
                 Our Mission
               </span>
@@ -379,7 +302,7 @@ export default function AboutPage() {
               </h2>
 
               <p
-                style={{ color: sky.mutedText }}
+                style={{ color: sky.muted }}
                 className="text-xs sm:text-sm leading-relaxed transition-colors duration-700"
               >
                 Stray animals on university campuses face constant uncertainty, often
@@ -429,7 +352,7 @@ export default function AboutPage() {
               </h2>
               
               <p
-                style={{ color: sky.mutedText }}
+                style={{ color: sky.muted }}
                 className="text-xs sm:text-sm leading-relaxed transition-colors duration-700"
               >
                 StraySafe bridges the gap through smart campus animal welfare. By
