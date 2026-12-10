@@ -138,17 +138,17 @@ export default function DashboardPledgesPage() {
 
   return (
     <div
-      className={`${greatVibes.variable} ${syne.variable} min-w-0 flex-1 px-5 sm:px-8 py-6 sm:py-8 space-y-6 text-[#243024]`}
+      className={`${greatVibes.variable} ${syne.variable} min-w-0 flex-1 px-5 sm:px-8 py-6 sm:py-8 space-y-6`}
     >
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#608460]">
+          <h1 className="ss-page-title text-3xl sm:text-4xl text-[var(--time-secondary)]">
             Recent{" "}
-            <span className="font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl font-normal text-[#756BAA]">
+            <span className="ss-page-script font-[family-name:var(--font-great-vibes)] text-4xl sm:text-5xl text-[var(--time-accent)]">
               Pledges
             </span>
           </h1>
-          <p className="text-xs sm:text-sm text-[#4F5E4F] mt-1">
+          <p className="text-xs sm:text-sm text-[var(--time-muted)] mt-1">
             Transparent food and water commitments from student supporters for the station.
           </p>
         </div>
@@ -162,36 +162,36 @@ export default function DashboardPledgesPage() {
 
       {/* Summary Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/90 p-5 shadow-2xs">
+        <div className="ss-time-card rounded-2xl border border-[#756BAA]/15 bg-white/90 p-5 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Total Pledges
           </p>
-          <p className="mt-2 font-[family-name:var(--font-syne)] text-3xl font-extrabold text-[#756BAA]">
+          <p className="mt-2 font-[family-name:var(--font-syne)] text-3xl font-bold tabular-nums tracking-tight text-[#756BAA]">
             {loading ? "—" : stats.total}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#756BAA]/15 bg-white/90 p-5 shadow-2xs">
+        <div className="ss-time-card rounded-2xl border border-[#756BAA]/15 bg-white/90 p-5 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Expected Drop-Offs
           </p>
-          <p className="mt-2 font-[family-name:var(--font-syne)] text-3xl font-extrabold text-[#243024]">
+          <p className="mt-2 font-[family-name:var(--font-syne)] text-3xl font-bold tabular-nums tracking-tight text-[#243024]">
             {loading ? "—" : stats.expected}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#608460]/20 bg-white/90 p-5 shadow-2xs">
+        <div className="ss-time-card rounded-2xl border border-[#608460]/20 bg-white/90 p-5 shadow-2xs">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E4F]">
             Received at Station
           </p>
-          <p className="mt-2 font-[family-name:var(--font-syne)] text-3xl font-extrabold text-[#608460]">
+          <p className="mt-2 font-[family-name:var(--font-syne)] text-3xl font-bold tabular-nums tracking-tight text-[#608460]">
             {loading ? "—" : stats.received}
           </p>
         </div>
       </section>
 
       {/* Filter Tabs & Search */}
-      <section className="rounded-2xl border border-[#756BAA]/15 bg-white/90 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="ss-time-card rounded-2xl border border-[#756BAA]/15 bg-white/90 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
@@ -232,17 +232,18 @@ export default function DashboardPledgesPage() {
 
       {/* Pledge Cards Grid */}
       {loading ? (
-        <div className="rounded-3xl border border-[#756BAA]/15 bg-white/85 p-8 text-center text-xs font-semibold text-[#4F5E4F]">
+        <div className="ss-time-card rounded-3xl border border-[#756BAA]/15 bg-white/85 p-8 text-center text-xs font-semibold text-[#4F5E4F]">
           Loading recent pledges...
         </div>
       ) : filteredPledges.length === 0 ? (
-        <div className="rounded-3xl border border-[#756BAA]/15 bg-white/85 p-8 text-center text-xs font-semibold text-[#4F5E4F]">
+        <div className="ss-time-card rounded-3xl border border-[#756BAA]/15 bg-white/85 p-8 text-center text-xs font-semibold text-[#4F5E4F]">
           No published pledges match your current filter.
         </div>
       ) : (
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredPledges.map((pledge) => {
             const received = isReceivedStatus(pledge.status);
+            const accepted = pledge.status === "accepted";
             const displaySchedule = formatDropOffSchedule(
               pledge.dropOffDate,
               pledge.dropOffWindow,
@@ -252,7 +253,7 @@ export default function DashboardPledgesPage() {
             return (
               <article
                 key={pledge.id}
-                className="rounded-3xl border border-[#756BAA]/15 bg-white/90 p-5 shadow-2xs flex flex-col justify-between gap-4"
+                className="ss-time-card rounded-3xl border border-[#756BAA]/15 bg-white/90 p-5 shadow-2xs flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-3">
@@ -274,14 +275,20 @@ export default function DashboardPledgesPage() {
                       className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
                         received
                           ? "bg-[#C2D198]/55 text-[#243024]"
-                          : "bg-[#C0AAEA]/30 text-[#756BAA]"
+                          : accepted
+                            ? "bg-[#608460]/15 text-[#608460]"
+                            : "bg-[#C0AAEA]/30 text-[#756BAA]"
                       }`}
                     >
-                      {received ? "Received" : "Pending Drop-Off"}
+                      {received
+                        ? "Received"
+                        : accepted
+                          ? "Accepted — Drop-Off Approved"
+                          : "Pending Drop-Off"}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFFEA] px-3.5 py-2.5 text-xs text-[#243024]">
+                  <div className="ss-time-card flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFFEA] px-3.5 py-2.5 text-xs text-[#243024]">
                     <span className="inline-flex items-center gap-1.5 font-semibold">
                       <Box className="h-3.5 w-3.5 text-[#756BAA]" />
                       <span>{pledge.brandName}</span>

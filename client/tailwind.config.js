@@ -54,6 +54,12 @@ export default {
           ink:        "var(--ss-ink)",
           "muted-ink":"var(--ss-muted-ink)",
         },
+        chart: {
+          label: "var(--chart-label)",
+          "tooltip-background": "var(--chart-tooltip-background)",
+          "tooltip-foreground": "var(--chart-tooltip-foreground)",
+          "tooltip-muted": "var(--chart-tooltip-muted)",
+        },
       },
     },
   },

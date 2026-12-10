@@ -7,6 +7,21 @@ interface SendEmailParams {
   textContent: string;
 }
 
+export function extractRecipientEmail(
+  email: string | null | undefined,
+  contact: string | null | undefined,
+): string | null {
+  const emailPattern =
+    /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+/i;
+
+  for (const value of [email, contact]) {
+    const match = value?.match(emailPattern)?.[0];
+    if (match) return match;
+  }
+
+  return null;
+}
+
 export async function sendBrevoEmail({
   toEmail,
   toName,
