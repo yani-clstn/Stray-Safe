@@ -1,5 +1,6 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useEffect, useRef, useState } from "react";
 import { Great_Vibes, Syne } from "next/font/google";
 import {
@@ -18,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 const STORAGE_KEY = "straysafe_admin_prefs";
 const ADMIN_ACCOUNTS_STORAGE_KEY = "straysafe_admin_accounts_v2";
 

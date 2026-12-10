@@ -154,11 +154,8 @@ export default function AdminSchedulesPage() {
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#608460]">
-            Hi there,{" "}
-            <span className="font-[family-name:var(--font-great-vibes)] text-3xl sm:text-4xl font-normal text-[#756BAA]">
-              Althea!
-            </span>
+          <h1 className="text-2xl sm:text-2xl font-regular tracking-tight text-[#243024]">
+            Schedules
           </h1>
           <p className="text-xs sm:text-sm text-[#4F5E4F] mt-0.5">
             Configure feeding intervals, water refill windows, and station maintenance routines.

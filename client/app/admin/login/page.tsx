@@ -1,5 +1,6 @@
 "use client";
 
+import { getApiBase } from "@/lib/apiBase";
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -8,7 +9,7 @@ import { motion } from "framer-motion";
 import { Staatliches, Great_Vibes, Syne } from "next/font/google";
 import { Eye, EyeOff, Lock, Mail, ArrowLeft, AlertCircle } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const API_BASE = getApiBase();
 
 const staatliches = Staatliches({
   subsets: ["latin"],
@@ -128,7 +129,7 @@ export default function StraySafeAdminLoginPage() {
 
   return (
     <div
-      className={`${staatliches.variable} ${greatVibes.variable} ${syne.variable} min-h-screen flex flex-col bg-[#FFFFEA] text-[#243024]`}
+      className={`admin-content ${staatliches.variable} ${greatVibes.variable} ${syne.variable} min-h-screen flex flex-col bg-transparent text-[#243024]`}
     >
       {/* Top Hero + Frosted Admin Sign-In Section */}
       <section className="relative flex-1 flex flex-col justify-start gap-4 md:gap-5 px-6 sm:px-10 pt-4 pb-8 overflow-hidden">

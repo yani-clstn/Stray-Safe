@@ -42,11 +42,7 @@ function AdminEntryGateContent() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center px-6 py-12 text-center text-[#243024]"
-      style={{
-        background:
-          "linear-gradient(135deg, #D9C6F5 0%, #E7DCFA 36%, #F3EFE4 72%, #FFFFEA 100%)",
-      }}
+      className="admin-content min-h-screen flex flex-col items-center justify-center px-6 py-12 text-center text-[#243024]"
     >
       <style>{`
         @keyframes strayIdleFloat {

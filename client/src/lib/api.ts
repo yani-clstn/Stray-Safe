@@ -1,4 +1,6 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+import { getApiBase } from "./apiBase";
+
+const API_URL = getApiBase("");
 
 class ApiError extends Error {
   status: number;

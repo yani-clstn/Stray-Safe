@@ -43,12 +43,12 @@ const FEATURES: FeatureItem[] = [
   {
     id: "dispensing",
     shortLabel: "Dispensing",
-    title: "Precision Smart Dispensing",
-    badge: "Scheduled Portions",
+    title: "Scheduled & Remote Dispensing",
+    badge: "Servo & Command Sync",
     description:
-      "Automatically measures and drops exact portion sizes to eliminate food waste and maintain daily freshness.",
+      "Runs scheduled portions and remote manual commands through the MG996R servo, reporting dispensed grams back to the station log.",
     interactiveLabel: "Simulate Portion Drop",
-    interactiveFeedback: "Measured kibble portion dropped cleanly · Zero spill",
+    interactiveFeedback: "Portion command acknowledged · Dispense logged to station",
     accentHex: "#756BAA",
     glowRgba: "rgba(192, 170, 234, 0.42)",
     Icon: SlidersHorizontal,
@@ -56,25 +56,25 @@ const FEATURES: FeatureItem[] = [
   {
     id: "telemetry",
     shortLabel: "Telemetry",
-    title: "Real-Time Telemetry & Levels",
-    badge: "Sensor Sync",
+    title: "Live Load Cell & Water Telemetry",
+    badge: "15s Dashboard Sync",
     description:
-      "Tracks remaining food and water reserves continuously via ultrasonic sensors, alerting volunteers before reservoirs run empty.",
-    interactiveLabel: "Ping Ultrasonic Sensor",
-    interactiveFeedback: "Hopper & water bowl levels synced to live dashboard",
+      "Monitors food hopper weight via HX711 load cell and water bowl status via digital level sensing, streaming live updates to the dashboard.",
+    interactiveLabel: "Check Telemetry Stream",
+    interactiveFeedback: "HX711 hopper & water sensor readings synced to live dashboard",
     accentHex: "#608460",
     glowRgba: "rgba(194, 209, 152, 0.52)",
     Icon: Activity,
   },
   {
     id: "solar",
-    shortLabel: "Solar Power",
-    title: "Solar-Powered Autonomy",
-    badge: "Off-Grid Ready",
+    shortLabel: "Solar & Power",
+    title: "Solar Bus & Battery Monitoring",
+    badge: "Dual Rail Telemetry",
     description:
-      "Operates off-grid using integrated solar panels and battery storage for uninterrupted 24/7 campus feeding cycles.",
-    interactiveLabel: "Check Solar Harvest",
-    interactiveFeedback: "Solar panel charging battery smoothly for 24/7 uptime",
+      "Tracks solar panel bus voltage separately from battery charge level so coordinators can spot low power early and keep Station 01 running.",
+    interactiveLabel: "Check Power Rails",
+    interactiveFeedback: "Solar bus & battery telemetry separated · Low-power alerts active",
     accentHex: "#756BAA",
     glowRgba: "rgba(194, 209, 152, 0.48)",
     Icon: Sun,
@@ -83,11 +83,11 @@ const FEATURES: FeatureItem[] = [
     id: "pledges",
     shortLabel: "Pledges",
     title: "Transparent Community Pledges",
-    badge: "Student Driven",
+    badge: "Campus Restocks",
     description:
-      "Connects students and campus organizations directly to restock schedules, logging every kibble donation publicly.",
+      "Lets students and organizations pledge food and supplies directly for Station 01 (Beside CTMO), keeping restock tracking clear and open.",
     interactiveLabel: "Send Cheer Ripple",
-    interactiveFeedback: "Community care ripple sent toward campus restocks",
+    interactiveFeedback: "Community restock ripple sent for Station 01 · Beside CTMO",
     accentHex: "#608460",
     glowRgba: "rgba(192, 170, 234, 0.42)",
     Icon: HeartHandshake,
@@ -154,7 +154,6 @@ export default function FeaturesPage() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden z-0"
       >
-        {/* Reactive Feature Aura */}
         <motion.div
           animate={{
             background: `radial-gradient(circle at 72% 35%, ${currentFeature.glowRgba}, transparent 58%), radial-gradient(circle at 18% 78%, rgba(194, 209, 152, 0.35), transparent 56%)`,
@@ -163,7 +162,6 @@ export default function FeaturesPage() {
           className="absolute inset-0"
         />
 
-        {/* Drifting Lavender Cloud */}
         <motion.div
           style={{ y: bgBlobY }}
           animate={{
@@ -174,7 +172,6 @@ export default function FeaturesPage() {
           className="absolute -top-24 right-[8%] h-96 w-96 rounded-full blur-3xl"
         />
 
-        {/* Drifting Sage Cloud */}
         <motion.div
           style={{ y: bgWaveY }}
           animate={{
@@ -185,7 +182,6 @@ export default function FeaturesPage() {
           className="absolute -bottom-24 left-[5%] h-[25rem] w-[25rem] rounded-full blur-3xl"
         />
 
-        {/* Animated Telemetry Wave Ribbons */}
         <svg
           viewBox="0 0 1440 340"
           preserveAspectRatio="none"
@@ -241,7 +237,7 @@ export default function FeaturesPage() {
             transition={{ duration: 0.55, ease: EASE }}
             className="text-[11px] font-bold uppercase tracking-[0.2em]"
           >
-            Station Capabilities &middot; CvSU - Imus
+            Station 01 · Beside CTMO · CvSU - Imus
           </motion.p>
 
           <motion.h1
@@ -264,8 +260,8 @@ export default function FeaturesPage() {
             transition={{ duration: 0.65, delay: 0.16, ease: EASE }}
             className="max-w-[460px] text-sm leading-relaxed sm:text-[15.5px]"
           >
-            Our automated station handles the daily dispensing—your food pledges
-            keep the reservoir full.
+            Live telemetry and automated dispensing at Station 01 pair with
+            student food pledges to keep campus strays cared for.
           </motion.p>
 
           {/* Quick Feature Selector Tabs */}
@@ -290,7 +286,6 @@ export default function FeaturesPage() {
                       : isSelected
                         ? sky.accent
                         : sky.card,
-
                     color: isNight
                       ? isSelected
                         ? "#241F3D"
@@ -298,12 +293,11 @@ export default function FeaturesPage() {
                       : isSelected
                         ? "#FFFFEA"
                         : sky.text,
-
                     borderColor: isNight
                       ? "rgba(255,255,255,0.25)"
                       : sky.border,
-
-                    transition: "background-color 0.7s ease, color 0.7s ease, border-color 0.7s ease",
+                    transition:
+                      "background-color 0.7s ease, color 0.7s ease, border-color 0.7s ease",
                   }}
                   className="relative rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors duration-700 cursor-pointer"
                 >
@@ -316,7 +310,9 @@ export default function FeaturesPage() {
                         damping: 30,
                       }}
                       className="absolute inset-0 rounded-full"
-                      style={{backgroundColor: isNight ? "#C0AAEA" : sky.accent,}}
+                      style={{
+                        backgroundColor: isNight ? "#C0AAEA" : sky.accent,
+                      }}
                     />
                   )}
                   <span className="relative z-10">{item.shortLabel}</span>
@@ -352,7 +348,7 @@ export default function FeaturesPage() {
                 transition: "background-color 0.7s ease, color 0.7s ease",
               }}
               className="group inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
->
+            >
               <span>Pledge a Food</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
@@ -370,7 +366,8 @@ export default function FeaturesPage() {
               backgroundColor: sky.card,
               borderColor: sky.border,
               color: sky.text,
-              transition: "background-color 0.7s ease, border-color 0.7s ease, color 0.7s ease",
+              transition:
+                "background-color 0.7s ease, border-color 0.7s ease, color 0.7s ease",
             }}
             className="relative flex min-h-[340px] w-full flex-col justify-between rounded-[28px] border px-7 py-7 shadow-md backdrop-blur-md sm:px-9 sm:py-8"
           >
@@ -384,7 +381,6 @@ export default function FeaturesPage() {
                 transition={{ duration: 0.34, ease: EASE }}
                 className="space-y-4"
               >
-                {/* Top Row: Animated Icon + Badge */}
                 <div className="flex items-center justify-between gap-3">
                   <motion.div
                     animate={{ y: [0, -3, 0] }}
@@ -413,7 +409,6 @@ export default function FeaturesPage() {
                   {currentFeature.description}
                 </p>
 
-                {/* Interactive Micro-Pulse Playground */}
                 <div className="ss-time-card rounded-2xl bg-[#FFFFEA] border border-[#756BAA]/15 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"

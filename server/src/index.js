@@ -869,6 +869,33 @@ app.get("/api/admin/stations/:id/history", auth_js_1.requireAdmin, validateStati
      FROM feeding_events WHERE station_id = $1 ORDER BY occurred_at DESC LIMIT $2 OFFSET $3`, [String(req.params.id), limit, offset]);
     res.json({ page, limit, items: result.rows });
 }));
+app.get("/api/admin/stations/:id/feeding-summary", auth_js_1.requireAdmin, validateStation, asyncRoute(async (req, res) => {
+    const result = await pool.query(`WITH bounds AS (
+       SELECT (now() AT TIME ZONE 'Asia/Manila')::date AS today
+     ),
+     calendar AS (
+       SELECT (bounds.today - days.day_offset)::date AS day
+       FROM bounds
+       CROSS JOIN generate_series(0, 6) AS days(day_offset)
+     ),
+     daily AS (
+       SELECT (occurred_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila')::date AS day,
+         SUM(grams)::int AS grams
+       FROM feeding_events
+       WHERE station_id = $1
+         AND occurred_at >= (
+           (((SELECT today FROM bounds) - 6)::timestamp AT TIME ZONE 'Asia/Manila')
+           AT TIME ZONE 'UTC'
+         )
+       GROUP BY 1
+     )
+     SELECT to_char(calendar.day, 'YYYY-MM-DD') AS date,
+       COALESCE(daily.grams, 0)::int AS grams
+     FROM calendar
+     LEFT JOIN daily USING (day)
+     ORDER BY calendar.day`, [String(req.params.id)]);
+    res.json(result.rows);
+}));
 app.get("/api/admin/alerts", auth_js_1.requireAdmin, asyncRoute(async (req, res) => {
     const resolved = req.query.resolved === undefined ? null : req.query.resolved === "true";
     const type = typeof req.query.type === "string" ? req.query.type : null;
