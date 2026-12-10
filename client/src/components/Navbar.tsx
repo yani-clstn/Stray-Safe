@@ -12,6 +12,7 @@ const links = [
   { label: "Features", href: "/features" },
   { label: "How It Works", href: "/how-it-works" },
   { label: "Dashboard", href: "/dashboard" },
+  { label: "Live Feed", href: "/dashboard/overview", live: true },
   { label: "Donate", href: "/donate" },
 ];
 
@@ -60,14 +61,20 @@ export default function Navbar() {
         {/* Desktop Navigation Links */}
         <nav aria-label="Main navigation" className="hidden items-center gap-4 lg:flex lg:gap-8">
           {(isDevelopersPage ? links.filter(({ href }) => href !== "/") : links).map(
-            ({ label, href }) => (
+            ({ label, href, live }) => (
               <Link
                 key={href}
                 href={href}
                 onClick={() => setMoreOpen(false)}
-                className={linkClass(href)}
+                className={`${linkClass(href)} inline-flex items-center gap-1.5 whitespace-nowrap`}
               >
-                {label}
+                {live && (
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
+                  />
+                )}
+                <span>{label}</span>
               </Link>
             )
           )}
@@ -130,14 +137,23 @@ export default function Navbar() {
           aria-label="Mobile navigation"
           className="mx-auto grid max-w-7xl grid-cols-2 gap-1.5 px-6 py-4"
         >
-          {links.map(({ label, href }) => (
+          {links.map(({ label, href, live }) => (
             <Link
               key={href}
               href={href}
-              className={linkClass(href)}
-              onClick={() => setMobileOpen(false)}
+              className={`${linkClass(href)} inline-flex items-center gap-1.5`}
+              onClick={() => {
+                setMobileOpen(false);
+                setMoreOpen(false);
+              }}
             >
-              {label}
+              {live && (
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
+                />
+              )}
+              <span>{label}</span>
             </Link>
           ))}
           <p className="col-span-2 px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#4F5E4F]">
@@ -148,7 +164,10 @@ export default function Navbar() {
               key={href}
               href={href}
               className={linkClass(href)}
-              onClick={() => setMobileOpen(false)}
+              onClick={() => {
+                setMobileOpen(false);
+                setMoreOpen(false);
+              }}
             >
               {label}
             </Link>

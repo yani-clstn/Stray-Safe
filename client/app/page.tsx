@@ -14,6 +14,7 @@ import {
   PawPrint,
 } from "lucide-react";
 import { getCampusHour, useTimeTheme } from "@/components/TimeThemeProvider";
+import { PublicCameraPreview } from "@/components/PublicCameraPreview";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -130,14 +131,12 @@ export default function HomePage() {
 
   // Automatically update the clock every second
   useEffect(() => {
-    // Get the actual time after the page loads in the browser
     const updateTime = () => {
       setCurrentTime(new Date());
     };
 
     updateTime();
 
-    // Update the clock every second
     const interval = setInterval(updateTime, 1000);
 
     return () => clearInterval(interval);
@@ -153,7 +152,7 @@ export default function HomePage() {
   // Display actual local time
   const actualTime = currentTime
     ? currentTime.toLocaleTimeString("en-PH", {
-      timeZone: "Asia/Manila",
+        timeZone: "Asia/Manila",
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
@@ -273,12 +272,8 @@ export default function HomePage() {
               return (
                 <motion.div
                   key={item.id}
-                  // type="button"
                   aria-label={item.label}
                   title={item.label}
-                  // whileHover={{ scale: 1.08 }}
-                  // whileTap={{ scale: 0.94 }}
-                  // onClick={() => setTimeline(item.progress)}
                   className={`relative h-8 w-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     active
                       ? "bg-[#756BAA] text-[#FFFFEA] shadow-2xs"
@@ -558,6 +553,38 @@ export default function HomePage() {
             </svg>
           </motion.button>
         </div>
+      </section>
+
+      {/* 7. Public Station Camera Preview Section */}
+      <section
+        className={`mx-auto w-full max-w-6xl px-6 sm:px-10 py-10 transition-colors duration-500 ${
+          isDark ? "bg-[#191629] text-[#FFFFEA]" : "bg-[#FFFFEA] text-[#243024]"
+        }`}
+      >
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p
+              className={`text-xs font-bold uppercase tracking-wider ${
+                isDark ? "text-[#C0AAEA]" : "text-[#756BAA]"
+              }`}
+            >
+              Station Monitoring
+            </p>
+            <h2 className="font-[family-name:var(--font-syne)] text-2xl sm:text-3xl font-extrabold">
+              Public Camera Snapshot
+            </h2>
+          </div>
+          <Link
+            href="/admin/overview"
+            className={`text-xs sm:text-sm font-bold underline underline-offset-4 ${
+              isDark ? "text-[#C2D198] hover:text-[#FFFFEA]" : "text-[#608460] hover:text-[#243024]"
+            }`}
+          >
+            Open Admin Live Feed →
+          </Link>
+        </div>
+
+        <PublicCameraPreview stationId="station-02" />
       </section>
     </div>
   );
