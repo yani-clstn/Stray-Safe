@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.settings = exports.adminAuditLog = exports.admins = exports.deviceCommands = exports.feedingEvents = exports.feedingSchedules = exports.alerts = exports.readings = exports.stations = void 0;
 const pg_core_1 = require("drizzle-orm/pg-core");
+
 exports.stations = (0, pg_core_1.pgTable)("stations", {
     id: (0, pg_core_1.text)("id").primaryKey(), // e.g., "station-01"
     name: (0, pg_core_1.text)("name").notNull(),
