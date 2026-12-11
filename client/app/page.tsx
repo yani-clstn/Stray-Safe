@@ -14,6 +14,9 @@ import {
   Camera,
 } from "lucide-react";
 import { getCampusHour, useTimeTheme } from "@/components/TimeThemeProvider";
+import { getApiBase } from "@/lib/apiBase";
+
+const API_BASE = getApiBase("");
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -128,6 +131,47 @@ function StandbyFeed({
   stationId: string;
   isDark: boolean;
 }) {
+  const [frameUrl, setFrameUrl] = useState("");
+  const [lastUpdated, setLastUpdated] = useState("");
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let currentObjectUrl: string | null = null;
+
+    const loadFrame = async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE}/api/stations/${encodeURIComponent(stationId)}/camera/preview?t=${Date.now()}`,
+          { cache: "no-store" },
+        );
+        if (!response.ok) throw new Error("Camera frame unavailable");
+
+        const objectUrl = URL.createObjectURL(await response.blob());
+        if (!active) {
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = objectUrl;
+        setFrameUrl(objectUrl);
+        setLastUpdated(new Date().toLocaleTimeString());
+        setOffline(false);
+      } catch {
+        if (active) setOffline(true);
+      }
+    };
+
+    void loadFrame();
+    const timer = window.setInterval(() => void loadFrame(), 8_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+    };
+  }, [stationId]);
+
   return (
     <div
       className={`relative flex h-56 sm:h-64 w-full flex-col items-center justify-center overflow-hidden rounded-2xl border backdrop-blur-md transition-colors ${
@@ -136,6 +180,19 @@ function StandbyFeed({
           : "bg-white/75 border-[#756BAA]/20 text-[#243024]"
       }`}
     >
+      {frameUrl && (
+        <>
+          <img
+            src={frameUrl}
+            alt={`Live camera view for ${stationId}`}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/20"
+          />
+        </>
+      )}
       <motion.div
         aria-hidden="true"
         animate={{ scale: [1, 1.22, 1], opacity: [0.3, 0.55, 0.3] }}
@@ -177,13 +234,19 @@ function StandbyFeed({
         </motion.div>
       </div>
 
-      <p className="mt-2.5 text-xs font-bold">ESP32 AI Thinker Standby</p>
+      <p className={`mt-2.5 text-xs font-bold ${frameUrl ? "text-white drop-shadow" : ""}`}>
+        {frameUrl
+          ? `ESP32 AI Thinker ${offline ? "Last Frame" : "Live Feed"}`
+          : "ESP32 AI Thinker Standby"}
+      </p>
       <p
         className={`mt-0.5 text-[11px] ${
-          isDark ? "text-[#FFFFEA]/75" : "text-[#243024]/70"
+          frameUrl || isDark ? "text-white/80 drop-shadow" : "text-[#243024]/70"
         }`}
       >
-        Waiting for {stationId} camera feed…
+        {frameUrl
+          ? `Updated ${lastUpdated}${offline ? " · reconnecting…" : ""}`
+          : `Waiting for ${stationId} camera feed…`}
       </p>
 
       <div className="mt-2.5 inline-flex items-center gap-1">

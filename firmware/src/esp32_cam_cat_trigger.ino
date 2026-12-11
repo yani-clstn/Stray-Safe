@@ -6,19 +6,24 @@
 #include "esp_camera.h"
 #include "secrets.h"
 
+// Define CIRCUITDIGEST_API_KEY in secrets.h; fallback avoids compile error if missing.
+#ifndef CIRCUITDIGEST_API_KEY
+#define CIRCUITDIGEST_API_KEY "YOUR_CIRCUITDIGEST_API_KEY"
+#endif
+
 // --- CircuitDigest Config ---
 const char* serverName = "www.circuitdigest.cloud";
 const char* serverPath = "/api/v1/object-detection/detect";
 const int   serverPort = 443;
-const char* apiKey     = "YOUR_CIRCUITDIGEST_API_KEY";
 const char* classes    = "[\"cat\"]";
 const char* confidence = "0.5";
 
 // --- Detection & Cooldown Settings ---
-constexpr float         CAT_MIN_CONFIDENCE      = 0.50f;
-constexpr unsigned long CAPTURE_INTERVAL_MS     = 5000;
+constexpr float         CAT_MIN_CONFIDENCE       = 0.50f;
+constexpr unsigned long CAPTURE_INTERVAL_MS      = 5000;
 constexpr unsigned long CAT_DISPENSE_COOLDOWN_MS = 30000;
-constexpr int           DISPENSE_GRAMS          = 50;
+constexpr unsigned long WIFI_RETRY_INTERVAL_MS   = 5000;
+constexpr int           DISPENSE_GRAMS           = 50;
 
 // --- Hardware pulse to the feeder ESP32 (GPIO13; do not use microSD) ---
 constexpr int MAIN_ESP32_PULSE_PIN = 13;
@@ -42,11 +47,13 @@ constexpr int MAIN_ESP32_PULSE_PIN = 13;
 #define PCLK_GPIO_NUM     22
 
 WiFiClientSecure client;
-unsigned long lastCaptureMs      = 0;
-unsigned long lastCatDispenseMs  = 0;
+bool cameraReady          = false;
+unsigned long lastCaptureMs     = 0;
+unsigned long lastCatDispenseMs = 0;
+unsigned long lastWifiRetryMs   = 0;
 
-void initCamera() {
-  camera_config_t config;
+bool initCamera() {
+  camera_config_t config = {};
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer   = LEDC_TIMER_0;
   config.pin_d0       = Y2_GPIO_NUM;
@@ -70,11 +77,12 @@ void initCamera() {
   config.frame_size   = FRAMESIZE_VGA;
   config.jpeg_quality = 12;
   config.fb_count     = 1;
+  config.grab_mode    = CAMERA_GRAB_WHEN_EMPTY;
 
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
     Serial.printf("[CAM] Camera init failed: 0x%x\n", err);
-    return;
+    return false;
   }
 
   sensor_t* s = esp_camera_sensor_get();
@@ -87,6 +95,18 @@ void initCamera() {
     s->set_gain_ctrl(s, 1);
   }
   Serial.println("[CAM] Camera initialized.");
+  return true;
+}
+
+void ensureWiFiConnected(unsigned long now) {
+  if (WiFi.status() == WL_CONNECTED) return;
+
+  if (lastWifiRetryMs == 0 || (now - lastWifiRetryMs >= WIFI_RETRY_INTERVAL_MS)) {
+    lastWifiRetryMs = now;
+    Serial.println("[WiFi] Disconnected — attempting reconnect...");
+    WiFi.disconnect();
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+  }
 }
 
 bool uploadCameraFrame(camera_fb_t* fb) {
@@ -122,7 +142,9 @@ bool uploadCameraFrame(camera_fb_t* fb) {
 }
 
 String sendImageToAPI(camera_fb_t* fb) {
+  client.setInsecure();
   if (!client.connect(serverName, serverPort)) {
+    Serial.println("[DETECT] Failed to connect to CircuitDigest API.");
     return "";
   }
 
@@ -145,7 +167,7 @@ String sendImageToAPI(camera_fb_t* fb) {
 
   client.println("POST " + String(serverPath) + " HTTP/1.1");
   client.println("Host: " + String(serverName));
-  client.println("X-API-Key: " + String(apiKey));
+  client.println("X-API-Key: " + String(CIRCUITDIGEST_API_KEY));
   client.println("Content-Type: multipart/form-data; boundary=" + boundary);
   client.println("Content-Length: " + String(contentLen));
   client.println("Connection: close");
@@ -175,7 +197,7 @@ String sendImageToAPI(camera_fb_t* fb) {
   return (jsonStart != -1) ? response.substring(jsonStart + 4) : response;
 }
 
-bool isCatDetected(const String& jsonPayload) {
+bool isCatDetected(const String& jsonPayload, float* outConfidence = nullptr) {
   if (jsonPayload.length() == 0) return false;
 
   JsonDocument doc;
@@ -191,6 +213,7 @@ bool isCatDetected(const String& jsonPayload) {
     label.toLowerCase();
     float conf = item["confidence"] | item["score"] | 0.0f;
     if (label == "cat" && conf >= CAT_MIN_CONFIDENCE) {
+      if (outConfidence) *outConfidence = conf;
       Serial.printf("[DETECT] Cat confirmed (confidence=%.2f)\n", conf);
       return true;
     }
@@ -222,25 +245,31 @@ void setup() {
     digitalWrite(MAIN_ESP32_PULSE_PIN, LOW);
   }
 
-  initCamera();
+  cameraReady = initCamera();
 
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.print("[WiFi] Connecting");
-  while (WiFi.status() != WL_CONNECTED) {
+  unsigned long startAttempt = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 20000) {
     delay(500);
     Serial.print(".");
   }
-  Serial.println("\n[WiFi] Connected: " + WiFi.localIP().toString());
-  client.setInsecure();
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\n[WiFi] Connected: " + WiFi.localIP().toString());
+  } else {
+    Serial.println("\n[WiFi] Initial connect timed out — will retry in loop.");
+  }
 }
 
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) {
-    delay(500);
+  unsigned long now = millis();
+  ensureWiFiConnected(now);
+
+  if (!cameraReady || WiFi.status() != WL_CONNECTED) {
+    delay(200);
     return;
   }
 
-  unsigned long now = millis();
   if (lastCaptureMs == 0 || (now - lastCaptureMs >= CAPTURE_INTERVAL_MS)) {
     lastCaptureMs = now;
 
@@ -259,7 +288,8 @@ void loop() {
     String result = sendImageToAPI(fb);
     esp_camera_fb_return(fb);
 
-    if (isCatDetected(result)) {
+    float detectedConf = 0.0f;
+    if (isCatDetected(result, &detectedConf)) {
       if (lastCatDispenseMs == 0 || (now - lastCatDispenseMs >= CAT_DISPENSE_COOLDOWN_MS)) {
         lastCatDispenseMs = now;
         triggerDispenseOnce();

@@ -398,6 +398,10 @@ app.post("/api/stations/:id/camera/frame", express_1.default.raw({ type: "image/
         res.status(400).json({ error: "Empty or invalid JPEG body" });
         return;
     }
+    if (!cameraBlobToken) {
+        res.status(503).json({ error: "Camera storage is not configured" });
+        return;
+    }
     const blob = await (0, blob_1.put)(`cameras/${stationId}/latest.jpg`, req.body, {
         access: "public",
         contentType: "image/jpeg",

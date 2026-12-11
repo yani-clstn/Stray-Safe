@@ -1,22 +1,33 @@
 import type { NextConfig } from "next";
 
-const proxyOrigin = (process.env.API_PROXY_ORIGIN ?? "http://localhost:3000")
+const activeLanHosts = ["10.148.26.82", "10.21.208.82"];
+const primaryLanHost = activeLanHosts[0];
+const defaultDevBackend = `http://${primaryLanHost}:3000`;
+
+const proxyOrigin = (process.env.API_PROXY_ORIGIN ?? defaultDevBackend)
   .trim()
   .replace(/\/+$/, "");
 const publicApiBase =
   process.env.NEXT_PUBLIC_API_URL?.trim() ||
   process.env.NEXT_PUBLIC_API_BASE?.trim() ||
-  "";
+  (process.env.NODE_ENV === "development" ? defaultDevBackend : "");
 const publicApiOrigin = /^https?:\/\//i.test(publicApiBase)
   ? new URL(publicApiBase).origin
   : "";
 const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
+const lanBackendOrigins =
+  process.env.NODE_ENV === "development"
+    ? activeLanHosts.flatMap((host) => [`http://${host}:3000`, `http://${host}:3001`])
+    : [];
+
 const connectSources = Array.from(
   new Set(
     [
       "'self'",
-      ...(process.env.NODE_ENV === "development" ? [proxyOrigin] : []),
+      ...(process.env.NODE_ENV === "development"
+        ? [proxyOrigin, "http://localhost:3000", "http://localhost:3001", ...lanBackendOrigins, "ws:", "wss:"]
+        : []),
       publicApiOrigin,
       "https://api.openweathermap.org",
     ].filter(Boolean),
@@ -36,6 +47,13 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: [
+    ...activeLanHosts,
+    ...activeLanHosts.map((host) => `${host}:3001`),
+    "localhost",
+    "localhost:3001",
+    "127.0.0.1",
+  ],
   turbopack: {
     root: process.cwd(),
   },

@@ -7,7 +7,6 @@ import { rateLimit } from "express-rate-limit";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Pool } from "pg";
-import { put, list } from "@vercel/blob";
 
 import { z } from "zod";
 import {
@@ -58,9 +57,21 @@ const configuredClientOrigins = (process.env.CLIENT_ORIGIN ?? "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean)
-  .map((origin) => new URL(origin).origin);
+  .flatMap((origin) => {
+    try {
+      return [new URL(origin).origin];
+    } catch {
+      console.warn(`[CORS] Ignoring invalid CLIENT_ORIGIN entry: ${origin}`);
+      return [];
+    }
+  });
 const allowedClientOrigins = new Set([
   "http://localhost:3001",
+  "http://10.148.26.82:3001",
+  "http://10.21.208.82:3001",
+  ...(process.env.NODE_ENV !== "production"
+    ? ["http://10.148.26.82:3000", "http://10.21.208.82:3000"]
+    : []),
   "https://stray-safe-telemetry.vercel.app",
   ...configuredClientOrigins,
 ]);
@@ -173,23 +184,26 @@ const updateContributionSchema = z.object({
   published: z.boolean().optional(),
 });
 
-const cameraBlobToken =
-  process.env.BLOB_READ_WRITE_TOKEN_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
+interface StoredCameraFrame {
+  buffer: Buffer;
+  contentType: string;
+  updatedAt: string;
+}
 
-async function fetchLatestCameraFrame(stationId: string): Promise<ArrayBuffer | null> {
-  const { blobs } = await list({
-    prefix: `cameras/${stationId}/latest.jpg`,
-    limit: 1,
-    ...(cameraBlobToken ? { token: cameraBlobToken } : {}),
-  });
+const latestCameraFrames = new Map<string, StoredCameraFrame>();
 
-  const latest = blobs[0];
-  if (!latest?.url) return null;
+function saveLatestCameraFrame(stationId: string, buffer: Buffer): StoredCameraFrame {
+  const frame: StoredCameraFrame = {
+    buffer: Buffer.from(buffer),
+    contentType: "image/jpeg",
+    updatedAt: new Date().toISOString(),
+  };
+  latestCameraFrames.set(stationId, frame);
+  return frame;
+}
 
-  const res = await fetch(latest.url, { cache: "no-store" });
-  if (!res.ok) return null;
-
-  return res.arrayBuffer();
+function getLatestCameraFrame(stationId: string): StoredCameraFrame | null {
+  return latestCameraFrames.get(stationId) ?? null;
 }
 
 function formatDropOffWindow(dateStr: string, timeStr?: string, explicitWindow?: string): string {
@@ -505,7 +519,7 @@ app.post("/api/readings", asyncRoute(async (req, res) => {
   res.status(201).json({ ok: true });
 }));
 
-// Device frame upload (uses station API key hash check in stations table)
+// Device frame upload (stored locally in memory for local/LAN viewing)
 app.post(
   "/api/stations/:id/camera/frame",
   express.raw({ type: "image/jpeg", limit: "2mb" }),
@@ -518,18 +532,13 @@ app.post(
       return;
     }
 
-    const blob = await put(`cameras/${stationId}/latest.jpg`, req.body, {
-      access: "public",
-      contentType: "image/jpeg",
-      allowOverwrite: true,
-      ...(cameraBlobToken ? { token: cameraBlobToken } : {}),
-    });
+    const stored = saveLatestCameraFrame(stationId, req.body);
 
     res.json({
       ok: true,
       stationId,
-      pathname: blob.pathname,
-      updatedAt: new Date().toISOString(),
+      bytes: stored.buffer.length,
+      updatedAt: stored.updatedAt,
     });
   }),
 );
@@ -539,19 +548,15 @@ app.get(
   "/api/stations/:id/camera/preview",
   validateStation,
   asyncRoute(async (req, res) => {
-    try {
-      const frame = await fetchLatestCameraFrame(String(req.params.id));
-      if (!frame) {
-        res.status(404).json({ error: "Preview unavailable" });
-        return;
-      }
-
-      res.setHeader("Content-Type", "image/jpeg");
-      res.setHeader("Cache-Control", "public, s-maxage=10, stale-while-revalidate=5");
-      res.send(Buffer.from(frame));
-    } catch {
-      res.status(404).json({ error: "Preview offline" });
+    const frame = getLatestCameraFrame(String(req.params.id));
+    if (!frame) {
+      res.status(404).json({ error: "Preview unavailable" });
+      return;
     }
+
+    res.setHeader("Content-Type", frame.contentType);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(frame.buffer);
   }),
 );
 
@@ -561,19 +566,15 @@ app.get(
   requireAdmin,
   validateStation,
   asyncRoute(async (req, res) => {
-    try {
-      const frame = await fetchLatestCameraFrame(String(req.params.id));
-      if (!frame) {
-        res.status(404).json({ error: "Camera offline" });
-        return;
-      }
-
-      res.setHeader("Content-Type", "image/jpeg");
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-      res.send(Buffer.from(frame));
-    } catch {
+    const frame = getLatestCameraFrame(String(req.params.id));
+    if (!frame) {
       res.status(404).json({ error: "Camera offline" });
+      return;
     }
+
+    res.setHeader("Content-Type", frame.contentType);
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.send(frame.buffer);
   }),
 );
 
@@ -1475,8 +1476,10 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 if (process.env.NODE_ENV !== "production") {
-  const port = process.env.PORT ?? 3000;
-  app.listen(port, () => console.log(`Server running locally on port ${port}`));
+  const port = Number(process.env.PORT ?? 3000);
+  app.listen(port, "0.0.0.0", () =>
+    console.log(`Server running locally on http://localhost:${port} and http://10.21.208.82:${port}`),
+  );
 }
 
 app.post("/api/admin/auth/logout", (_req, res) => {
