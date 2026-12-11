@@ -18,29 +18,33 @@ constexpr int SERVO_PIN        = 27; // MG996R signal (external 5V-6V power + co
 constexpr int HX711_DT_PIN     = 25;
 constexpr int HX711_SCK_PIN    = 26;
 constexpr int WATER_SENSOR_PIN = 33; // Non-contact water level sensor S (<= 3.3V)
-constexpr int CAM_TRIGGER_PIN  = 32; // AI-Thinker ESP32-CAM U0T signal input
+constexpr int CAM_TRIGGER_PIN  = 32; // Optional 3.3V HIGH pulse from camera on cat detection (pulled down to LOW)
 
 // --- Calibration & Mechanism Constants (Tune to your hardware) ---
-constexpr float HX711_CAL_FACTOR   = 730.0f; // Starting factor from groupmate test; verify with known weight
-constexpr float FOOD_MAX_GRAMS     = 800.0f; // Max capacity for foodLevel %
-constexpr float ADC_MAX_VOLTS      = 3.3f;
-constexpr float V25_DIVIDER_SCALE  = 5.0f;   // Multiply pin voltage by divider ratio to get source V
-constexpr float BATT_MIN_VOLTS     = 11.0f;
-constexpr float BATT_MAX_VOLTS     = 12.6f;
-constexpr int   SERVO_CLOSED_ANGLE = 0;
-constexpr int   SERVO_OPEN_ANGLE   = 90;
+constexpr float HX711_CAL_FACTOR       = 730.0f; // Starting factor from groupmate test; verify with known weight
+constexpr float FOOD_MAX_GRAMS         = 800.0f; // Max capacity for foodLevel %
+constexpr float ADC_MAX_VOLTS          = 3.3f;
+constexpr float V25_DIVIDER_SCALE      = 5.0f;   // Multiply pin voltage by divider ratio to get source V
+constexpr float BATT_MIN_VOLTS         = 11.0f;
+constexpr float BATT_MAX_VOLTS         = 12.6f;
+constexpr int   SERVO_CLOSED_ANGLE     = 0;
+constexpr int   SERVO_OPEN_ANGLE       = 90;
+constexpr int   SERVO_DISPENSE_HOLD_MS = 800;
 
-// --- Intervals ---
+// --- Intervals & Cooldowns ---
 const unsigned long TELEMETRY_INTERVAL_MS    = 15000;
 const unsigned long COMMAND_POLL_INTERVAL_MS = 4000;
 const unsigned long WIFI_ATTEMPT_TIMEOUT_MS  = 15000;
 const unsigned long WIFI_RETRY_BACKOFF_MS    = 5000;
+const unsigned long CAT_TRIGGER_COOLDOWN_MS  = 30000;
 
 unsigned long lastTelemetryMs    = 0;
 unsigned long lastCommandPollMs  = 0;
 unsigned long lastWiFiCheckMs    = 0;
+unsigned long lastCatTriggerMs   = 0;
 bool          wifiConnecting     = false;
 unsigned long wifiConnectStartMs = 0;
+bool          lastCamPinState    = false;
 
 Hx711Scale      foodScale(HX711_DT_PIN, HX711_SCK_PIN, HX711_CAL_FACTOR);
 Adafruit_INA219 ina219;
@@ -64,7 +68,6 @@ int readFoodLevel() {
 
 int readWaterLevel() {
   // Digital S pin on GPIO 33: HIGH = water detected at sensor level, LOW = not detected
-  // If using an analog water sensor on GPIO 33/35, swap for analogRead() and calibrate range
   return (digitalRead(WATER_SENSOR_PIN) == HIGH) ? 100 : 0;
 }
 
@@ -92,10 +95,37 @@ bool readMotionEvent() {
   return digitalRead(CAM_TRIGGER_PIN) == HIGH;
 }
 
+void printSensorDiagnostics() {
+  const WeightReading foodReading = foodScale.readNonBlocking(1);
+  const int waterPinState = digitalRead(WATER_SENSOR_PIN);
+  const int batteryAdc = analogRead(VOLTAGE_25V_PIN);
+  const float batteryVoltage =
+      (static_cast<float>(batteryAdc) / 4095.0f) * ADC_MAX_VOLTS * V25_DIVIDER_SCALE;
+  const float batteryPct = constrain(
+      ((batteryVoltage - BATT_MIN_VOLTS) / (BATT_MAX_VOLTS - BATT_MIN_VOLTS)) * 100.0f,
+      0.0f,
+      100.0f);
+
+  Serial.printf(
+      "[SENSORS] INA219=%s solar=%.2fV | HX711 ready=%s raw=%ld weight=%.1fg | "
+      "Water GPIO33=%d level=%d%% | Battery GPIO34 ADC=%d voltage=%.2fV level=%.1f%%\n",
+      ina219Ready ? "OK" : "NOT FOUND",
+      readSolarVoltage(),
+      foodReading.ready ? "YES" : "NO",
+      foodReading.rawAverage,
+      foodReading.weightGrams,
+      waterPinState,
+      waterPinState == HIGH ? 100 : 0,
+      batteryAdc,
+      batteryVoltage,
+      batteryPct);
+}
+
 bool runDispenseFood(int grams) {
-  Serial.printf("[ACTUATOR] Dispensing food via servo (~%d g requested)\n", grams);
+  int safeGrams = (grams > 0) ? grams : 50;
+  Serial.printf("[ACTUATOR] Dispensing food via servo (~%d g requested)\n", safeGrams);
   feederServo.write(SERVO_OPEN_ANGLE);
-  delay(800);
+  delay(SERVO_DISPENSE_HOLD_MS);
   feederServo.write(SERVO_CLOSED_ANGLE);
   return true;
 }
@@ -158,6 +188,8 @@ void stepWiFiStateMachine() {
 
 void sendTelemetryReading() {
   if (WiFi.status() != WL_CONNECTED) return;
+
+  printSensorDiagnostics();
 
   JsonDocument doc;
   doc["stationId"]         = STATION_ID;
@@ -275,6 +307,20 @@ void pollAndExecuteCommands() {
   }
 }
 
+void handleCatDetectionPin(unsigned long now) {
+  bool pinHigh = readMotionEvent();
+  if (pinHigh && !lastCamPinState) {
+    if (lastCatTriggerMs == 0 || (now - lastCatTriggerMs >= CAT_TRIGGER_COOLDOWN_MS)) {
+      lastCatTriggerMs = now;
+      Serial.println("[CAM] Cat detection signal received -> dispensing once.");
+      runDispenseFood(50);
+    } else {
+      Serial.println("[CAM] Cat detection signal ignored (cooldown active).");
+    }
+  }
+  lastCamPinState = pinHigh;
+}
+
 void setup() {
   Serial.begin(115200);
   delay(500);
@@ -282,7 +328,7 @@ void setup() {
 
   pinMode(VOLTAGE_25V_PIN, INPUT);
   pinMode(WATER_SENSOR_PIN, INPUT);
-  pinMode(CAM_TRIGGER_PIN, INPUT);
+  pinMode(CAM_TRIGGER_PIN, INPUT_PULLDOWN);
 
   Wire.begin(INA219_SDA_PIN, INA219_SCL_PIN);
   ina219Ready = ina219.begin();
@@ -303,11 +349,9 @@ void setup() {
 void loop() {
   stepWiFiStateMachine();
 
-  if (readMotionEvent()) {
-    Serial.println("[CAM] Trigger signal HIGH on GPIO 32.");
-  }
-
   unsigned long now = millis();
+  handleCatDetectionPin(now);
+
   if (WiFi.status() == WL_CONNECTED) {
     if (lastTelemetryMs == 0 || (now - lastTelemetryMs >= TELEMETRY_INTERVAL_MS)) {
       lastTelemetryMs = now;
@@ -321,4 +365,4 @@ void loop() {
   }
 
   delay(25);
-} 
+}
