@@ -17,6 +17,8 @@ import { getCampusHour, useTimeTheme } from "@/components/TimeThemeProvider";
 import { getApiBase } from "@/lib/apiBase";
 
 const API_BASE = getApiBase("");
+const ESP32_STREAM_BASE =
+  process.env.NEXT_PUBLIC_ESP32_STREAM_URL ?? "http://10.43.192.234:81/stream";
 
 const greatVibes = Great_Vibes({
   subsets: ["latin"],
@@ -131,46 +133,48 @@ function StandbyFeed({
   stationId: string;
   isDark: boolean;
 }) {
-  const [frameUrl, setFrameUrl] = useState("");
+  const [useMjpeg, setUseMjpeg] = useState(true);
+  const [streamActive, setStreamActive] = useState(false);
+  const [streamSrc, setStreamSrc] = useState(ESP32_STREAM_BASE);
+  const [previewSrc, setPreviewSrc] = useState("");
+  const [previewReady, setPreviewReady] = useState(false);
   const [lastUpdated, setLastUpdated] = useState("");
-  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    let currentObjectUrl: string | null = null;
-
-    const loadFrame = async () => {
-      try {
-        const response = await fetch(
-          `${API_BASE}/api/stations/${encodeURIComponent(stationId)}/camera/preview?t=${Date.now()}`,
-          { cache: "no-store" },
-        );
-        if (!response.ok) throw new Error("Camera frame unavailable");
-
-        const objectUrl = URL.createObjectURL(await response.blob());
-        if (!active) {
-          URL.revokeObjectURL(objectUrl);
-          return;
-        }
-
-        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-        currentObjectUrl = objectUrl;
-        setFrameUrl(objectUrl);
-        setLastUpdated(new Date().toLocaleTimeString());
-        setOffline(false);
-      } catch {
-        if (active) setOffline(true);
-      }
-    };
-
-    void loadFrame();
-    const timer = window.setInterval(() => void loadFrame(), 8_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-    };
+    setUseMjpeg(true);
+    setStreamActive(false);
+    setStreamSrc(
+      `${ESP32_STREAM_BASE}?station=${encodeURIComponent(stationId)}&t=${Date.now()}`,
+    );
   }, [stationId]);
+
+  useEffect(() => {
+    if (!useMjpeg || streamActive) return;
+
+    const retryTimer = window.setTimeout(() => {
+      setStreamSrc(
+        `${ESP32_STREAM_BASE}?station=${encodeURIComponent(stationId)}&t=${Date.now()}`,
+      );
+    }, 1500);
+
+    return () => window.clearTimeout(retryTimer);
+  }, [useMjpeg, streamActive, stationId]);
+
+  useEffect(() => {
+    if (useMjpeg) return;
+
+    const tick = () => {
+      setPreviewSrc(
+        `${API_BASE}/api/stations/${encodeURIComponent(stationId)}/camera/preview?t=${Date.now()}`,
+      );
+    };
+
+    tick();
+    const timer = window.setInterval(tick, 900);
+    return () => window.clearInterval(timer);
+  }, [stationId, useMjpeg]);
+
+  const hasVisual = (useMjpeg && streamActive) || (!useMjpeg && previewReady);
 
   return (
     <div
@@ -180,90 +184,128 @@ function StandbyFeed({
           : "bg-white/75 border-[#756BAA]/20 text-[#243024]"
       }`}
     >
-      {frameUrl && (
+      {useMjpeg && (
+        <img
+          src={streamSrc}
+          alt={`Live MJPEG stream for ${stationId}`}
+          onLoad={() => setStreamActive(true)}
+          onError={() => {
+            setStreamActive(false);
+            setUseMjpeg(false);
+          }}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${
+            streamActive ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+        />
+      )}
+
+      {!useMjpeg && previewSrc && (
+        <img
+          src={previewSrc}
+          alt={`Live camera view for ${stationId}`}
+          onLoad={() => {
+            setPreviewReady(true);
+            setLastUpdated(new Date().toLocaleTimeString());
+          }}
+          onError={() => {
+            setPreviewReady(false);
+          }}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${
+            previewReady ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+        />
+      )}
+
+      {hasVisual && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/20"
+        />
+      )}
+
+      {!hasVisual && (
         <>
-          <img
-            src={frameUrl}
-            alt={`Live camera view for ${stationId}`}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <div
+          <motion.div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/20"
+            animate={{ scale: [1, 1.22, 1], opacity: [0.3, 0.55, 0.3] }}
+            transition={{ duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
+            className="pointer-events-none absolute -top-8 -left-8 h-28 w-28 rounded-full bg-[#C0AAEA]/40 blur-2xl"
+          />
+          <motion.div
+            aria-hidden="true"
+            animate={{ scale: [1.15, 0.95, 1.15], opacity: [0.25, 0.5, 0.25] }}
+            transition={{ duration: 4.4, repeat: Infinity, ease: "easeInOut" }}
+            className="pointer-events-none absolute -bottom-8 -right-8 h-28 w-28 rounded-full bg-[#C2D198]/45 blur-2xl"
+          />
+          <motion.div
+            aria-hidden="true"
+            animate={{ y: ["-100%", "340%"] }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: "linear" }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-transparent via-[#756BAA]/15 to-transparent"
           />
         </>
       )}
-      <motion.div
-        aria-hidden="true"
-        animate={{ scale: [1, 1.22, 1], opacity: [0.3, 0.55, 0.3] }}
-        transition={{ duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
-        className="pointer-events-none absolute -top-8 -left-8 h-28 w-28 rounded-full bg-[#C0AAEA]/40 blur-2xl"
-      />
-      <motion.div
-        aria-hidden="true"
-        animate={{ scale: [1.15, 0.95, 1.15], opacity: [0.25, 0.5, 0.25] }}
-        transition={{ duration: 4.4, repeat: Infinity, ease: "easeInOut" }}
-        className="pointer-events-none absolute -bottom-8 -right-8 h-28 w-28 rounded-full bg-[#C2D198]/45 blur-2xl"
-      />
-
-      <motion.div
-        aria-hidden="true"
-        animate={{ y: ["-100%", "340%"] }}
-        transition={{ duration: 3.2, repeat: Infinity, ease: "linear" }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-transparent via-[#756BAA]/15 to-transparent"
-      />
 
       <span className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 border-t-2 border-l-2 border-[#756BAA]/55 rounded-tl-xs" />
       <span className="pointer-events-none absolute top-2.5 right-2.5 h-3.5 w-3.5 border-t-2 border-r-2 border-[#756BAA]/55 rounded-tr-xs" />
       <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-3.5 w-3.5 border-b-2 border-l-2 border-[#608460]/55 rounded-bl-xs" />
       <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-3.5 w-3.5 border-b-2 border-r-2 border-[#608460]/55 rounded-br-xs" />
 
-      <div className="relative flex items-center justify-center">
-        <motion.span
-          aria-hidden="true"
-          animate={{ scale: [1, 1.5, 1], opacity: [0.55, 0, 0.55] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }}
-          className="pointer-events-none absolute h-11 w-11 rounded-full border border-[#756BAA]/50"
-        />
-        <motion.div
-          animate={{ y: [0, -3, 0] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-          className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#756BAA]/15 text-[#756BAA]"
-        >
-          <Camera className="h-5 w-5" />
-        </motion.div>
-      </div>
+      {!hasVisual && (
+        <>
+          <div className="relative flex items-center justify-center">
+            <motion.span
+              aria-hidden="true"
+              animate={{ scale: [1, 1.5, 1], opacity: [0.55, 0, 0.55] }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }}
+              className="pointer-events-none absolute h-11 w-11 rounded-full border border-[#756BAA]/50"
+            />
+            <motion.div
+              animate={{ y: [0, -3, 0] }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#756BAA]/15 text-[#756BAA]"
+            >
+              <Camera className="h-5 w-5" />
+            </motion.div>
+          </div>
 
-      <p className={`mt-2.5 text-xs font-bold ${frameUrl ? "text-white drop-shadow" : ""}`}>
-        {frameUrl
-          ? `ESP32 AI Thinker ${offline ? "Last Frame" : "Live Feed"}`
-          : "ESP32 AI Thinker Standby"}
-      </p>
-      <p
-        className={`mt-0.5 text-[11px] ${
-          frameUrl || isDark ? "text-white/80 drop-shadow" : "text-[#243024]/70"
-        }`}
-      >
-        {frameUrl
-          ? `Updated ${lastUpdated}${offline ? " · reconnecting…" : ""}`
-          : `Waiting for ${stationId} camera feed…`}
-      </p>
+          <p className="mt-2.5 text-xs font-bold">ESP32 AI Thinker Standby</p>
+          <p
+            className={`mt-0.5 text-[11px] ${
+              isDark ? "text-white/80" : "text-[#243024]/70"
+            }`}
+          >
+            {`Waiting for ${stationId} camera feed…`}
+          </p>
 
-      <div className="mt-2.5 inline-flex items-center gap-1">
-        {[0, 1, 2].map((dot) => (
-          <motion.span
-            key={dot}
-            animate={{ opacity: [0.25, 1, 0.25], y: [0, -2, 0] }}
-            transition={{
-              duration: 1.1,
-              repeat: Infinity,
-              delay: dot * 0.2,
-              ease: "easeInOut",
-            }}
-            className="h-1.5 w-1.5 rounded-full bg-[#756BAA]"
-          />
-        ))}
-      </div>
+          <div className="mt-2.5 inline-flex items-center gap-1">
+            {[0, 1, 2].map((dot) => (
+              <motion.span
+                key={dot}
+                animate={{ opacity: [0.25, 1, 0.25], y: [0, -2, 0] }}
+                transition={{
+                  duration: 1.1,
+                  repeat: Infinity,
+                  delay: dot * 0.2,
+                  ease: "easeInOut",
+                }}
+                className="h-1.5 w-1.5 rounded-full bg-[#756BAA]"
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {hasVisual && (
+        <div className="relative z-10 mt-auto w-full px-3 py-2 flex items-center justify-between text-[11px] text-white/90 drop-shadow">
+          <span className="font-bold">
+            {useMjpeg
+              ? `ESP32 AI Thinker Live Stream (${stationId})`
+              : "ESP32 AI Thinker Live Feed"}
+          </span>
+          {!useMjpeg && lastUpdated && <span>Updated {lastUpdated}</span>}
+        </div>
+      )}
     </div>
   );
 }

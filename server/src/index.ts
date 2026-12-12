@@ -29,6 +29,10 @@ const pool = new Pool({
       : false,
 });
 
+pool.on("error", (err) => {
+  console.error("[DB POOL] Idle client error:", err.message);
+});
+
 try {
   if (process.env.DATABASE_URL) {
     console.log("[DB] Target host:", new URL(process.env.DATABASE_URL).hostname);
@@ -284,15 +288,16 @@ async function createAlertIfNeeded(
   stationId: string,
   type: string,
   message: string,
+  description = message,
 ): Promise<void> {
   await pool.query(
-    `INSERT INTO alerts (station_id, type, message)
-     SELECT $1, $2, $3
+    `INSERT INTO alerts (station_id, type, message, description)
+     SELECT $1, $2, $3, $4
      WHERE NOT EXISTS (
        SELECT 1 FROM alerts
        WHERE station_id = $1 AND type = $2 AND resolved = false
      )`,
-    [stationId, type, message],
+    [stationId, type, message, description],
   );
 }
 
@@ -495,24 +500,30 @@ app.post("/api/readings", asyncRoute(async (req, res) => {
   ]);
   const alertsToCreate: Promise<void>[] = [];
   if (parsed.data.foodLevel < foodThreshold) {
+    const msg = `Food level is below ${foodThreshold}% (${parsed.data.foodLevel}%).`;
     alertsToCreate.push(createAlertIfNeeded(
       parsed.data.stationId,
       "low_food",
-      `Food level is below ${foodThreshold}% (${parsed.data.foodLevel}%).`,
+      msg,
+      msg,
     ));
   }
   if (parsed.data.waterLevel < waterThreshold) {
+    const msg = `Water level is below ${waterThreshold}% (${parsed.data.waterLevel}%).`;
     alertsToCreate.push(createAlertIfNeeded(
       parsed.data.stationId,
       "low_water",
-      `Water level is below ${waterThreshold}% (${parsed.data.waterLevel}%).`,
+      msg,
+      msg,
     ));
   }
   if (parsed.data.batteryPercentage < 20) {
+    const msg = `Battery level is below 20% (${parsed.data.batteryPercentage}%).`;
     alertsToCreate.push(createAlertIfNeeded(
       parsed.data.stationId,
       "low_battery",
-      `Battery level is below 20% (${parsed.data.batteryPercentage}%).`,
+      msg,
+      msg,
     ));
   }
   await Promise.all(alertsToCreate);

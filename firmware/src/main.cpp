@@ -3,17 +3,12 @@
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
 #include <ArduinoJson.h>
-#include <Wire.h>
-#include <Adafruit_INA219.h>
 #include <ESP32Servo.h>
 #include "secrets.h"
 #include "hx711_scale.h"
+#include "power_sensors.h"
 
 // --- ESP32 Dev Module Pin Map ---
-// Note: Verify physical SDA/SCL wiring on your INA219 module
-constexpr int INA219_SDA_PIN   = 21;
-constexpr int INA219_SCL_PIN   = 22;
-constexpr int VOLTAGE_25V_PIN  = 34; // ADC1 input (keep <= 3.3V via divider)
 constexpr int SERVO_PIN        = 27; // MG996R signal (external 5V-6V power + common GND)
 constexpr int HX711_DT_PIN     = 25;
 constexpr int HX711_SCK_PIN    = 26;
@@ -23,10 +18,6 @@ constexpr int CAM_TRIGGER_PIN  = 32; // Optional 3.3V HIGH pulse from camera on 
 // --- Calibration & Mechanism Constants (Tune to your hardware) ---
 constexpr float HX711_CAL_FACTOR       = 730.0f; // Starting factor from groupmate test; verify with known weight
 constexpr float FOOD_MAX_GRAMS         = 800.0f; // Max capacity for foodLevel %
-constexpr float ADC_MAX_VOLTS          = 3.3f;
-constexpr float V25_DIVIDER_SCALE      = 5.0f;   // Multiply pin voltage by divider ratio to get source V
-constexpr float BATT_MIN_VOLTS         = 11.0f;
-constexpr float BATT_MAX_VOLTS         = 12.6f;
 constexpr int   SERVO_CLOSED_ANGLE     = 0;
 constexpr int   SERVO_OPEN_ANGLE       = 90;
 constexpr int   SERVO_DISPENSE_HOLD_MS = 800;
@@ -47,9 +38,7 @@ unsigned long wifiConnectStartMs = 0;
 bool          lastCamPinState    = false;
 
 Hx711Scale      foodScale(HX711_DT_PIN, HX711_SCK_PIN, HX711_CAL_FACTOR);
-Adafruit_INA219 ina219;
 Servo           feederServo;
-bool            ina219Ready = false;
 
 float readFoodGrams() {
   WeightReading reading = foodScale.readNonBlocking(1);
@@ -71,26 +60,6 @@ int readWaterLevel() {
   return (digitalRead(WATER_SENSOR_PIN) == HIGH) ? 100 : 0;
 }
 
-float readScaled25VVoltage() {
-  int raw = analogRead(VOLTAGE_25V_PIN);
-  float pinVolts = (static_cast<float>(raw) / 4095.0f) * ADC_MAX_VOLTS;
-  return pinVolts * V25_DIVIDER_SCALE;
-}
-
-float readSolarVoltage() {
-  if (ina219Ready) {
-    float busV = ina219.getBusVoltage_V();
-    if (busV > 0.1f) return busV;
-  }
-  return 0.0f;
-}
-
-float readBatteryPercentage() {
-  float volts = readScaled25VVoltage();
-  float pct = ((volts - BATT_MIN_VOLTS) / (BATT_MAX_VOLTS - BATT_MIN_VOLTS)) * 100.0f;
-  return constrain(pct, 0.0f, 100.0f);
-}
-
 bool readMotionEvent() {
   return digitalRead(CAM_TRIGGER_PIN) == HIGH;
 }
@@ -98,27 +67,19 @@ bool readMotionEvent() {
 void printSensorDiagnostics() {
   const WeightReading foodReading = foodScale.readNonBlocking(1);
   const int waterPinState = digitalRead(WATER_SENSOR_PIN);
-  const int batteryAdc = analogRead(VOLTAGE_25V_PIN);
-  const float batteryVoltage =
-      (static_cast<float>(batteryAdc) / 4095.0f) * ADC_MAX_VOLTS * V25_DIVIDER_SCALE;
-  const float batteryPct = constrain(
-      ((batteryVoltage - BATT_MIN_VOLTS) / (BATT_MAX_VOLTS - BATT_MIN_VOLTS)) * 100.0f,
-      0.0f,
-      100.0f);
 
   Serial.printf(
       "[SENSORS] INA219=%s solar=%.2fV | HX711 ready=%s raw=%ld weight=%.1fg | "
-      "Water GPIO33=%d level=%d%% | Battery GPIO34 ADC=%d voltage=%.2fV level=%.1f%%\n",
-      ina219Ready ? "OK" : "NOT FOUND",
-      readSolarVoltage(),
+      "Water GPIO33=%d level=%d%% | Battery GPIO34 voltage=%.2fV level=%.1f%%\n",
+      gPowerTelemetry.inaReady ? "OK" : "NOT FOUND",
+      gPowerTelemetry.solarVoltage,
       foodReading.ready ? "YES" : "NO",
       foodReading.rawAverage,
       foodReading.weightGrams,
       waterPinState,
       waterPinState == HIGH ? 100 : 0,
-      batteryAdc,
-      batteryVoltage,
-      batteryPct);
+      gPowerTelemetry.batteryVoltage,
+      gPowerTelemetry.batteryPercent);
 }
 
 bool runDispenseFood(int grams) {
@@ -195,8 +156,8 @@ void sendTelemetryReading() {
   doc["stationId"]         = STATION_ID;
   doc["foodLevel"]         = readFoodLevel();
   doc["waterLevel"]        = readWaterLevel();
-  doc["solarVoltage"]      = serialized(String(readSolarVoltage(), 2));
-  doc["batteryPercentage"] = serialized(String(readBatteryPercentage(), 1));
+  doc["solarVoltage"]      = gPowerTelemetry.solarVoltage;
+  doc["batteryPercentage"] = gPowerTelemetry.batteryPercent;
   doc["motionEvent"]       = readMotionEvent();
 
   String payload;
@@ -326,15 +287,9 @@ void setup() {
   delay(500);
   Serial.println("\n[STRAY SAFE] Booting station-01 direct ESP32 firmware...");
 
-  pinMode(VOLTAGE_25V_PIN, INPUT);
   pinMode(WATER_SENSOR_PIN, INPUT);
   pinMode(CAM_TRIGGER_PIN, INPUT_PULLDOWN);
-
-  Wire.begin(INA219_SDA_PIN, INA219_SCL_PIN);
-  ina219Ready = ina219.begin();
-  if (!ina219Ready) {
-    Serial.println("[WARN] INA219 not detected. Check SDA/SCL/VCC/GND.");
-  }
+  initPowerSensors();
 
   foodScale.begin(true);
 
@@ -350,6 +305,7 @@ void loop() {
   stepWiFiStateMachine();
 
   unsigned long now = millis();
+  updatePowerSensors(now);
   handleCatDetectionPin(now);
 
   if (WiFi.status() == WL_CONNECTED) {

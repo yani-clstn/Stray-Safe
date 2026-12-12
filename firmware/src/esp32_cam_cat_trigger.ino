@@ -4,23 +4,25 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include "esp_camera.h"
+#include "esp_http_server.h"
 #include "secrets.h"
 
 // Define CIRCUITDIGEST_API_KEY in secrets.h; fallback avoids compile error if missing.
 #ifndef CIRCUITDIGEST_API_KEY
-#define CIRCUITDIGEST_API_KEY "YOUR_CIRCUITDIGEST_API_KEY"
+#define CIRCUITDIGEST_API_KEY "cd_leg_121226_eL5XcD"
 #endif
 
 // --- CircuitDigest Config ---
 const char* serverName = "www.circuitdigest.cloud";
 const char* serverPath = "/api/v1/object-detection/detect";
 const int   serverPort = 443;
-const char* classes    = "[\"cat\"]";
-const char* confidence = "0.5";
+const char* classes    = "[\"cat\", \"dog\"]";
+const char* confidence = "0.4";
 
 // --- Detection & Cooldown Settings ---
-constexpr float         CAT_MIN_CONFIDENCE       = 0.50f;
-constexpr unsigned long CAPTURE_INTERVAL_MS      = 5000;
+constexpr float         CAT_MIN_CONFIDENCE       = 0.40f;
+constexpr unsigned long UPLOAD_INTERVAL_MS       = 100;
+constexpr unsigned long DETECT_INTERVAL_MS       = 100;
 constexpr unsigned long CAT_DISPENSE_COOLDOWN_MS = 30000;
 constexpr unsigned long WIFI_RETRY_INTERVAL_MS   = 5000;
 constexpr int           DISPENSE_GRAMS           = 50;
@@ -46,11 +48,92 @@ constexpr int MAIN_ESP32_PULSE_PIN = 13;
 #define HREF_GPIO_NUM     23
 #define PCLK_GPIO_NUM     22
 
+#define PART_BOUNDARY "123456789000000000000987654321"
+static const char* _STREAM_CONTENT_TYPE =
+    "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
+static const char* _STREAM_BOUNDARY = "\r\n--" PART_BOUNDARY "\r\n";
+static const char* _STREAM_PART =
+    "Content-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
+
+httpd_handle_t stream_httpd   = NULL;
 WiFiClientSecure client;
-bool cameraReady          = false;
-unsigned long lastCaptureMs     = 0;
-unsigned long lastCatDispenseMs = 0;
-unsigned long lastWifiRetryMs   = 0;
+WiFiClient       localClient;
+bool             cameraReady       = false;
+bool             isProcessingFrame = false;
+unsigned long    lastUploadMs      = 0;
+unsigned long    lastDetectMs      = 0;
+unsigned long    lastCatDispenseMs = 0;
+unsigned long    lastWifiRetryMs   = 0;
+
+static esp_err_t mjpeg_stream_handler(httpd_req_t* req) {
+  esp_err_t res = httpd_resp_set_type(req, _STREAM_CONTENT_TYPE);
+  if (res != ESP_OK) return res;
+
+  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+
+  char part_buf[64];
+
+  while (true) {
+    camera_fb_t* fb = esp_camera_fb_get();
+    if (!fb) {
+      Serial.println("[STREAM] Camera capture failed.");
+      vTaskDelay(pdMS_TO_TICKS(30));
+      continue;
+    }
+
+    if (fb->format != PIXFORMAT_JPEG) {
+      esp_camera_fb_return(fb);
+      vTaskDelay(pdMS_TO_TICKS(30));
+      continue;
+    }
+
+    res = httpd_resp_send_chunk(req, _STREAM_BOUNDARY, strlen(_STREAM_BOUNDARY));
+    if (res == ESP_OK) {
+      size_t hlen = snprintf(part_buf, sizeof(part_buf), _STREAM_PART,
+                             static_cast<unsigned int>(fb->len));
+      res = httpd_resp_send_chunk(req, part_buf, hlen);
+    }
+    if (res == ESP_OK) {
+      res = httpd_resp_send_chunk(req, reinterpret_cast<const char*>(fb->buf),
+                                  fb->len);
+    }
+
+    esp_camera_fb_return(fb);
+
+    if (res != ESP_OK) {
+      break;
+    }
+
+    // Brief yield so Wi-Fi stack and background loop stay responsive
+    vTaskDelay(pdMS_TO_TICKS(15));
+  }
+
+  return res;
+}
+
+void startStreamServer() {
+  if (stream_httpd != NULL) return;
+
+  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+  config.server_port    = 81;
+  config.ctrl_port      = 32769;
+  config.max_uri_handlers = 4;
+
+  httpd_uri_t stream_uri = {
+      .uri      = "/stream",
+      .method   = HTTP_GET,
+      .handler  = mjpeg_stream_handler,
+      .user_ctx = NULL,
+  };
+
+  if (httpd_start(&stream_httpd, &config) == ESP_OK) {
+    httpd_register_uri_handler(stream_httpd, &stream_uri);
+    Serial.println("[STREAM] MJPEG server started on port 81 (/stream)");
+  } else {
+    Serial.println("[STREAM] Failed to start MJPEG server.");
+  }
+}
 
 bool initCamera() {
   camera_config_t config = {};
@@ -74,10 +157,10 @@ bool initCamera() {
   config.pin_reset    = RESET_GPIO_NUM;
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_JPEG;
-  config.frame_size   = FRAMESIZE_VGA;
-  config.jpeg_quality = 12;
-  config.fb_count     = 1;
-  config.grab_mode    = CAMERA_GRAB_WHEN_EMPTY;
+  config.frame_size   = FRAMESIZE_QVGA;
+  config.jpeg_quality = 20;
+  config.fb_count     = 2;
+  config.grab_mode    = CAMERA_GRAB_LATEST;
 
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
@@ -87,6 +170,8 @@ bool initCamera() {
 
   sensor_t* s = esp_camera_sensor_get();
   if (s) {
+    s->set_vflip(s, 1);
+    s->set_hmirror(s, 1);
     s->set_brightness(s, 1);
     s->set_contrast(s, 1);
     s->set_saturation(s, 0);
@@ -106,6 +191,7 @@ void ensureWiFiConnected(unsigned long now) {
     Serial.println("[WiFi] Disconnected — attempting reconnect...");
     WiFi.disconnect();
     WiFi.begin(WIFI_SSID, WIFI_PASS);
+    WiFi.setSleep(false);
   }
 }
 
@@ -115,7 +201,7 @@ bool uploadCameraFrame(camera_fb_t* fb) {
   const String url =
       String(API_BASE) + "/api/stations/" + STATION_ID + "/camera/frame";
   HTTPClient http;
-  WiFiClient localClient;
+  http.setReuse(true);
   bool started = false;
 
   if (url.startsWith("https://")) {
@@ -130,7 +216,7 @@ bool uploadCameraFrame(camera_fb_t* fb) {
     return false;
   }
 
-  http.setTimeout(15000);
+  http.setTimeout(3000);
   http.addHeader("Content-Type", "image/jpeg");
   http.addHeader("Authorization", String("Bearer ") + STATION_API_KEY);
   const int status = http.POST(fb->buf, fb->len);
@@ -143,6 +229,7 @@ bool uploadCameraFrame(camera_fb_t* fb) {
 
 String sendImageToAPI(camera_fb_t* fb) {
   client.setInsecure();
+  client.setTimeout(6);
   if (!client.connect(serverName, serverPort)) {
     Serial.println("[DETECT] Failed to connect to CircuitDigest API.");
     return "";
@@ -181,7 +268,7 @@ String sendImageToAPI(camera_fb_t* fb) {
 
   unsigned long timeout = millis();
   while (client.available() == 0) {
-    if (millis() - timeout > 15000) {
+    if (millis() - timeout > 6000) {
       client.stop();
       return "";
     }
@@ -217,9 +304,14 @@ bool isCatDetected(const String& jsonPayload, float* outConfidence = nullptr) {
       Serial.printf("[DETECT] Cat confirmed (confidence=%.2f)\n", conf);
       return true;
     }
+    if (label == "dog" && conf >= CAT_MIN_CONFIDENCE) {
+      if (outConfidence) *outConfidence = conf;
+      Serial.printf("[DETECT] Dog confirmed (confidence=%.2f)\n", conf);
+      return true;
+    }
   }
 
-  Serial.println("[DETECT] No cat above confidence threshold.");
+  Serial.println("[DETECT] No cat and dog above confidence threshold.");
   return false;
 }
 
@@ -248,6 +340,7 @@ void setup() {
   cameraReady = initCamera();
 
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.setSleep(false);
   Serial.print("[WiFi] Connecting");
   unsigned long startAttempt = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 20000) {
@@ -255,7 +348,13 @@ void setup() {
     Serial.print(".");
   }
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n[WiFi] Connected: " + WiFi.localIP().toString());
+    Serial.printf("\n[WiFi] Connected: %s | SSID: %s | GW: %s\n",
+                  WiFi.localIP().toString().c_str(),
+                  WiFi.SSID().c_str(),
+                  WiFi.gatewayIP().toString().c_str());
+    if (cameraReady) {
+      startStreamServer();
+    }
   } else {
     Serial.println("\n[WiFi] Initial connect timed out — will retry in loop.");
   }
@@ -265,39 +364,59 @@ void loop() {
   unsigned long now = millis();
   ensureWiFiConnected(now);
 
-  if (!cameraReady || WiFi.status() != WL_CONNECTED) {
-    delay(200);
+  if (!cameraReady || WiFi.status() != WL_CONNECTED || isProcessingFrame) {
+    delay(10);
     return;
   }
 
-  if (lastCaptureMs == 0 || (now - lastCaptureMs >= CAPTURE_INTERVAL_MS)) {
-    lastCaptureMs = now;
+  if (stream_httpd == NULL) {
+    startStreamServer();
+  }
 
-    // Flush stale frame buffer before capturing current frame
-    camera_fb_t* stale = esp_camera_fb_get();
-    if (stale) esp_camera_fb_return(stale);
-    delay(150);
+  bool shouldUpload =
+      (lastUploadMs == 0) || (now - lastUploadMs >= UPLOAD_INTERVAL_MS);
+  bool shouldRunDetection =
+      (lastDetectMs == 0) || (now - lastDetectMs >= DETECT_INTERVAL_MS);
+
+  if (shouldUpload || shouldRunDetection) {
+    isProcessingFrame = true;
 
     camera_fb_t* fb = esp_camera_fb_get();
     if (!fb) {
       Serial.println("[CAM] Camera capture failed.");
+      isProcessingFrame = false;
       return;
     }
 
-    uploadCameraFrame(fb);
-    String result = sendImageToAPI(fb);
-    esp_camera_fb_return(fb);
+    if (shouldUpload) {
+      lastUploadMs = now;
+      uploadCameraFrame(fb);
+    }
 
-    float detectedConf = 0.0f;
-    if (isCatDetected(result, &detectedConf)) {
-      if (lastCatDispenseMs == 0 || (now - lastCatDispenseMs >= CAT_DISPENSE_COOLDOWN_MS)) {
-        lastCatDispenseMs = now;
-        triggerDispenseOnce();
-      } else {
-        Serial.println("[DISPENSE] Cooldown active — skipping duplicate cat dispense.");
+    String result = "";
+    if (shouldRunDetection) {
+      lastDetectMs = now;
+      result = sendImageToAPI(fb);
+    }
+
+    esp_camera_fb_return(fb);
+    fb = nullptr;
+
+    if (shouldRunDetection && result.length() > 0) {
+      float detectedConf = 0.0f;
+      if (isCatDetected(result, &detectedConf)) {
+        if (lastCatDispenseMs == 0 ||
+            (now - lastCatDispenseMs >= CAT_DISPENSE_COOLDOWN_MS)) {
+          lastCatDispenseMs = now;
+          triggerDispenseOnce();
+        } else {
+          Serial.println("[DISPENSE] Cooldown active — skipping duplicate cat dispense.");
+        }
       }
     }
+
+    isProcessingFrame = false;
   }
 
-  delay(50);
+  delay(10);
 }

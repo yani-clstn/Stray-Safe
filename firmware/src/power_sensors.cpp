@@ -1,66 +1,90 @@
 #include "power_sensors.h"
-#include <Wire.h>
-#include <Adafruit_INA219.h>
 
-static Adafruit_INA219 ina219;
-static bool ina219Ready = false;
+namespace {
+Adafruit_INA219 inaSolar;
+unsigned long   batteryMillis = 0;
+unsigned long   solarMillis   = 0;
+} // namespace
 
-void initPowerSensors(int sdaPin, int sclPin) {
-  if (sdaPin >= 0 && sclPin >= 0) {
-    Wire.begin(sdaPin, sclPin);
+PowerTelemetry gPowerTelemetry;
+
+static float readBatteryVoltage() {
+  long sum = 0;
+  for (int i = 0; i < NUM_SAMPLES; i++) {
+    sum += analogReadMilliVolts(VOLTAGE_PIN);
+    delayMicroseconds(500);
+  }
+  const float avgMillivolts = sum / static_cast<float>(NUM_SAMPLES);
+  const float sensorVoltage = avgMillivolts / 1000.0f;
+  return sensorVoltage * SENSOR_SCALING;
+}
+
+void initPowerSensors() {
+  Wire.begin(INA219_SDA_PIN, INA219_SCL_PIN);
+  gPowerTelemetry.inaReady = inaSolar.begin();
+
+  if (gPowerTelemetry.inaReady) {
+    Serial.println("[SOLAR] INA219 initialized (SDA=22, SCL=21).");
   } else {
-    Wire.begin();
+    Serial.println("[SOLAR] INA219 not found — check SDA=22, SCL=21.");
   }
 
-  ina219Ready = ina219.begin();
-  if (!ina219Ready) {
-    Serial.println("[POWER] INA219 not found! Check VCC, GND, SDA, SCL wiring.");
-  } else {
-    Serial.println("[POWER] INA219 initialized.");
+  pinMode(VOLTAGE_PIN, INPUT);
+  analogSetPinAttenuation(VOLTAGE_PIN, ADC_11db);
+}
+
+void updateBatteryMonitor(unsigned long now) {
+  if (batteryMillis == 0 || (now - batteryMillis >= BATTERY_INTERVAL_MS)) {
+    batteryMillis = now;
+
+    const float voltage = readBatteryVoltage();
+    float percent = ((voltage - V_EMPTY) * 100.0f) / (V_FULL - V_EMPTY);
+    percent = constrain(percent, 0.0f, 100.0f);
+
+    gPowerTelemetry.batteryVoltage = voltage;
+    gPowerTelemetry.batteryPercent = percent;
+
+    Serial.printf("[BAT] Voltage: %.2f V | Battery: %.1f %%\n",
+                  gPowerTelemetry.batteryVoltage,
+                  gPowerTelemetry.batteryPercent);
   }
 }
 
-float readSolarVoltageV() {
-  if (!ina219Ready) return 0.0f;
-  float v = ina219.getBusVoltage_V();
-  return v > 0.0f ? v : 0.0f;
-}
+void updateSolarMonitor(unsigned long now) {
+  if (solarMillis == 0 || (now - solarMillis >= SOLAR_INTERVAL_MS)) {
+    const float elapsedHours =
+        solarMillis == 0 ? 0.0f : ((now - solarMillis) / 3600000.0f);
+    solarMillis = now;
 
-float readBatteryVoltageV(int adcPin, float dividerRatio, float vRef) {
-  if (adcPin >= 0) {
-    int raw = analogRead(adcPin);
-    float pinVoltage = (raw / 4095.0f) * vRef;
-    return pinVoltage * dividerRatio;
+    if (!gPowerTelemetry.inaReady) {
+      return;
+    }
+
+    const float busVoltage   = inaSolar.getBusVoltage_V();
+    const float shuntVoltage = inaSolar.getShuntVoltage_mV();
+    const float current_mA   = inaSolar.getCurrent_mA();
+
+    const float solarV = busVoltage + (shuntVoltage / 1000.0f);
+    const float solarI = current_mA < 0.0f ? 0.0f : current_mA;
+    const float solarP = solarV * (solarI / 1000.0f);
+
+    gPowerTelemetry.solarVoltage = solarV;
+    gPowerTelemetry.solarCurrent = solarI;
+    gPowerTelemetry.solarPower   = solarP;
+
+    if (solarP > 0.01f && elapsedHours > 0.0f) {
+      gPowerTelemetry.solarEnergyWh += solarP * elapsedHours;
+    }
+
+    Serial.printf("[SOLAR] V: %.2f V | I: %.2f mA | P: %.2f mW | E: %.3f Wh\n",
+                  gPowerTelemetry.solarVoltage,
+                  gPowerTelemetry.solarCurrent,
+                  gPowerTelemetry.solarPower * 1000.0f,
+                  gPowerTelemetry.solarEnergyWh);
   }
-  if (!ina219Ready) return 0.0f;
-  float v = ina219.getBusVoltage_V();
-  return v > 0.0f ? v : 0.0f;
 }
 
-float getBatteryPercentage() {
-  // Approximate 12V lead-acid state of charge (11.8V = 0%, 12.7V = 100%)
-  float volts = readBatteryVoltageV();
-  if (volts <= 0.0f) return 0.0f;
-  float pct = ((volts - 11.8f) / (12.7f - 11.8f)) * 100.0f;
-  if (pct < 0.0f) return 0.0f;
-  if (pct > 100.0f) return 100.0f;
-  return pct;
-}
-
-float readCurrentMA() {
-  if (!ina219Ready) return 0.0f;
-  return ina219.getCurrent_mA();
-}
-
-float readPowerW() {
-  if (!ina219Ready) return 0.0f;
-  return ina219.getPower_mW() / 1000.0f;
-}
-
-void printPowerDiagnostics() {
-  Serial.printf("[POWER] Bus: %.2f V | Current: %.1f mA | Power: %.2f W | Est Batt: %.1f%%\n",
-                readSolarVoltageV(),
-                readCurrentMA(),
-                readPowerW(),
-                getBatteryPercentage());
+void updatePowerSensors(unsigned long now) {
+  updateBatteryMonitor(now);
+  updateSolarMonitor(now);
 }

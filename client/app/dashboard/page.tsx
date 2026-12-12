@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { PublicCameraPreview } from "@/components/PublicCameraPreview";
-const API_BASE = getApiBase();
+const API_BASE = getApiBase("");
 const POLL_INTERVAL_MS = 15_000;
 
 const staggerVariants = {
@@ -143,7 +143,8 @@ export default function PublicDashboardOverviewPage() {
         }
 
         const stations: StationInfo[] = await stationsRes.json();
-        const primary = stations[0];
+        const primary =
+          stations.find((station) => station.id === "station-01") ?? stations[0];
         if (!primary?.id) {
           if (!isCancelled?.()) {
             setLatest(null);
@@ -246,11 +247,11 @@ export default function PublicDashboardOverviewPage() {
   const lastUpdatedLabel = formatLastSeen(latest?.recordedAt);
 
   const foodLevel =
-    isStationOnline && typeof latest?.foodLevel === "number" ? latest.foodLevel : null;
+    typeof latest?.foodLevel === "number" ? latest.foodLevel : null;
   const waterLevel =
-    isStationOnline && typeof latest?.waterLevel === "number" ? latest.waterLevel : null;
+    typeof latest?.waterLevel === "number" ? latest.waterLevel : null;
   const batteryPct =
-    isStationOnline && typeof latest?.batteryPercentage === "number"
+    typeof latest?.batteryPercentage === "number"
       ? latest.batteryPercentage
       : null;
   const solarVoltageNum =
